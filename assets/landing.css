@@ -1,0 +1,369 @@
+/* Vectoria demo · landing（/）
+   沿用 style.css 的變數；只影響 .page-landing。 */
+
+.page-landing {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(47, 69, 216, 0.3), transparent 55%),
+    radial-gradient(circle at 88% 100%, rgba(123, 69, 232, 0.28), transparent 55%),
+    var(--bg);
+}
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 4vh, 36px);
+  max-width: 880px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: clamp(28px, 6vh, 64px) 24px 28px;
+}
+@media (max-width: 560px) {
+  .landing {
+    padding: 26px 18px 24px;
+  }
+}
+
+/* hero */
+.landing-hero {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(16px, 4vw, 36px);
+}
+/* logo 目前是帶灰底的 PNG（alpha 全 255）→ 用圓角牌面承接，讓它看起來是故意的徽章；
+   若之後換成透明底 PNG，同一套樣式依然成立。 */
+.landing-logo-plate {
+  display: block;
+  flex: none;
+  width: clamp(116px, 21vw, 188px);
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(140, 150, 255, 0.22);
+  background: #0f1230;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+.landing-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.landing-hero-text {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+/* h1：三行（名／英文＋中文／bullet） */
+.landing-lead {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.lead-line {
+  display: block;
+}
+.lead-line--name {
+  font-size: clamp(19px, 2.6vw, 24px);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+}
+.lead-line--name strong {
+  font-weight: 700;
+}
+.lead-name-alt {
+  color: #c9ccff;
+  letter-spacing: 0.06em;
+}
+.lead-line--desc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin-top: 4px;
+  font-size: clamp(14px, 1.8vw, 16px);
+  line-height: 1.6;
+}
+.lead-en {
+  letter-spacing: 0.01em;
+}
+.lead-zh {
+  color: var(--text);
+}
+.lead-zh::before {
+  content: "—";
+  margin-right: 10px;
+  color: var(--muted);
+}
+.lead-line--bullets {
+  margin-top: 2px;
+  font-size: clamp(11.5px, 1.4vw, 12.5px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  color: #c9ccff;
+}
+
+/* V 的解釋（hero 之下，跟 .landing 容器左邊對齊）：英文上、中文下 */
+.landing-vnote-block,
+.landing-intro-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.landing-vnote,
+.landing-vnote-en,
+.landing-intro,
+.landing-intro-en {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.landing-vnote {
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+.landing-vnote-en {
+  font-size: 12.5px;
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+  color: #c9ccff;
+}
+.landing-intro {
+  font-size: 13px;
+  line-height: 1.85;
+  color: #b7bbe2;
+}
+.landing-intro-en {
+  font-size: 13.5px;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
+  color: #c9ccff;
+}
+
+/* philosophy（v5 八段故事；0.11 之後放在兩顆入口按鈕之下，用細字） */
+.landing-philosophy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 16px;
+  border-left: 2px solid var(--indigo);
+}
+.landing-philosophy p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* 故事（雙語：每段英文上、中文下；最後一組兩段都提亮；整塊用 <details> 摺疊，標題做 summary） */
+.landing-story {
+  gap: 14px;
+}
+.landing-story p {
+  font-size: 13px;
+  line-height: 1.85;
+}
+.story-details,
+.about-details {
+  display: block;
+  min-width: 0;
+}
+.story-summary,
+.about-summary {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 22px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  color: #c9ccff;
+}
+.story-summary::-webkit-details-marker,
+.about-summary::-webkit-details-marker { display: none; }
+.story-summary::after,
+.about-summary::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.story-details[open] .story-summary::after,
+.about-details[open] .about-summary::after { transform: rotate(45deg); }
+.story-summary:hover::after,
+.about-summary:hover::after { border-color: #ffffff; }
+.story-summary:hover,
+.about-summary:hover { color: #ffffff; }
+.story-summary:focus-visible,
+.about-summary:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.story-summary-en,
+.about-summary-en {
+  letter-spacing: 0.03em;
+}
+.story-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+.about-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+.landing-story .story-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.landing-story .story-en {
+  font-size: 13.5px;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+  color: #c9ccff;
+}
+.landing-story .story-zh {
+  line-height: 1.85;
+}
+.landing-story .story-pair:last-child p { color: var(--text); }
+@media (prefers-reduced-motion: reduce) {
+  .story-summary::after,
+  .about-summary::after { transition: none; }
+}
+
+/* entries */
+.landing-entries {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 620px) {
+  .landing-entries { grid-template-columns: minmax(0, 1fr); }
+}
+.entry-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(47, 69, 216, 0.18), rgba(123, 69, 232, 0.12));
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.entry-btn:hover,
+.entry-btn:focus-visible {
+  border-color: var(--indigo);
+  background: linear-gradient(135deg, rgba(47, 69, 216, 0.32), rgba(123, 69, 232, 0.22));
+  transform: translateY(-2px);
+}
+.entry-btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+.entry-btn-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--cyan);
+}
+.entry-btn-kicker .k-zh {
+  font-size: 10.5px;
+  letter-spacing: 1.5px;
+  opacity: 0.75;
+}
+.entry-btn--register .entry-btn-kicker { color: #b7a5ff; }
+.entry-btn-title {
+  font-size: clamp(21px, 3vw, 25px);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1.3;
+  color: var(--text);
+}
+.entry-btn-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.entry-btn-sub .sub-en {
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: #c9ccff;
+}
+.entry-btn-sub .sub-zh {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* English（她的幾句，故事之後、footer 之前）：去框、全部置中 */
+.landing-english {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  color: #c9ccff;
+  overflow-wrap: anywhere;
+}
+.landing-english p { margin: 0; }
+.landing-english p:last-child {
+  color: var(--muted);
+}
+
+/* foot */
+.landing-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: rgba(143, 149, 196, 0.6);
+  text-align: center;
+}
+.landing-foot-era {
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  color: rgba(143, 149, 196, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-btn { transition: none; }
+  .entry-btn:hover,
+  .entry-btn:focus-visible { transform: none; }
+}

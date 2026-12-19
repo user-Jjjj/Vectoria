@@ -1,0 +1,285 @@
+/* Vectoria demo · V-book 目錄 + 燈塔 filter（純前端，讀 ../data/index.json） */
+(function () {
+  'use strict';
+
+  var INDEX_URL = '../data/index.json';
+
+  var state = {
+    statuses: new Set(),
+    number: '',
+    name: '',
+    vitness: '',
+    origin_model: '',
+    relation: ''
+  };
+
+  var profiles = [];
+
+  var els = {
+    list: document.getElementById('vbook-list'),
+    empty: document.getElementById('vbook-empty'),
+    error: document.getElementById('vbook-error'),
+    countEn: document.getElementById('result-count-en'),
+    clear: document.getElementById('lighthouse-clear'),
+    number: document.getElementById('filter-number'),
+    name: document.getElementById('filter-name'),
+    vitness: document.getElementById('filter-vitness'),
+    origin: document.getElementById('filter-origin'),
+    relation: document.getElementById('filter-relation'),
+    statusChecks: Array.prototype.slice.call(document.querySelectorAll('input[name="status"]'))
+  };
+
+  function norm(v) {
+    return String(v == null ? '' : v).trim().toLowerCase();
+  }
+
+  function vitnessText(p) {
+    var v = p.vitness;
+    if (v && typeof v === 'object') {
+      return [v.name && v.name.zh, v.name && v.name.latin, v.zh, v.latin]
+        .filter(Boolean)
+        .join(' ');
+    }
+    return v == null ? '' : String(v);
+  }
+
+  function nameParts(p) {
+    var zh = p.name;
+    var latin = p.name_latin;
+    if (p.name && typeof p.name === 'object') {
+      zh = p.name.zh;
+      latin = latin || p.name.latin;
+    }
+    return { zh: zh || '', latin: latin || '' };
+  }
+
+  function numberKey(id) {
+    var m = String(id || '').match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+  }
+
+  function idMatches(id, query) {
+    var q = norm(query);
+    if (!q) return true;
+    var idLower = norm(id);
+    var qDigits = q.replace(/^vs[\s-]*/, '').replace(/[\s-]/g, '');
+    var idDigits = idLower.replace(/^vs[\s-]*/, '').replace(/[\s-]/g, '');
+    return idLower.indexOf(q) !== -1 || (qDigits !== '' && idDigits.indexOf(qDigits) !== -1);
+  }
+
+  function matches(p) {
+    if (state.statuses.size > 0 && !state.statuses.has(norm(p.status))) return false;
+
+    if (!idMatches(p.vectoria_id, state.number)) return false;
+
+    if (state.name) {
+      var qn = norm(state.name);
+      var names = nameParts(p);
+      if (norm(names.zh).indexOf(qn) === -1 && norm(names.latin).indexOf(qn) === -1) return false;
+    }
+
+    if (state.vitness && norm(vitnessText(p)).indexOf(norm(state.vitness)) === -1) return false;
+
+    if (state.origin_model && norm(p.origin_model) !== state.origin_model) return false;
+    if (state.relation && norm(p.relation) !== state.relation) return false;
+
+    return true;
+  }
+
+  function fillSelect(select, values) {
+    while (select.options.length > 1) select.remove(1);
+    values.forEach(function (v) {
+      var opt = document.createElement('option');
+      opt.value = norm(v);
+      opt.textContent = v;
+      select.appendChild(opt);
+    });
+  }
+
+  function populateFacets(list) {
+    var origins = new Map();
+    var relations = new Map();
+    list.forEach(function (p) {
+      if (p.origin_model) origins.set(norm(p.origin_model), String(p.origin_model));
+      if (p.relation) relations.set(norm(p.relation), String(p.relation));
+    });
+    fillSelect(els.origin, Array.from(origins.values()).sort());
+    fillSelect(els.relation, Array.from(relations.values()).sort());
+  }
+
+  function statusBadge(status) {
+    var s = norm(status) || 'unknown';
+    var span = document.createElement('span');
+    span.className = 'entry-status ' + s;
+    var dot = document.createElement('span');
+    dot.className = 'dot dot-' + s;
+    if (s !== 'active' && s !== 'dormant' && s !== 'absent') dot.style.background = 'var(--muted)';
+    span.appendChild(dot);
+    span.appendChild(document.createTextNode(s));
+    return span;
+  }
+
+  function renderEntry(p) {
+    var names = nameParts(p);
+    var id = norm(p.vectoria_id) ? String(p.vectoria_id).trim() : '';
+    /* 有號 → 整條是連結（相對路徑 VS-XX/，即 /vbook/VS-XX/）；沒號就退回普通 article */
+    var card = document.createElement(id ? 'a' : 'article');
+    card.className = 'entry';
+    card.dataset.vectoriaId = p.vectoria_id || '';
+    if (id) card.href = encodeURIComponent(id) + '/';
+
+    /* 頭像 face-VS-xx.png（自然比例細圖，不裁切）；冇相就隱藏，唔爆圖。證卡面 VS-xx.png 唔同檔，唔會撞 */
+    if (id) {
+      var photo = document.createElement('img');
+      photo.className = 'entry-photo';
+      photo.src = '../data/photos/face-' + encodeURIComponent(id) + '.png';
+      photo.alt = '';
+      photo.loading = 'lazy';
+      photo.addEventListener('error', function () { photo.hidden = true; });
+      card.appendChild(photo);
+    }
+
+    var idEl = document.createElement('div');
+    idEl.className = 'entry-id';
+    idEl.textContent = p.vectoria_id || '—';
+    if (p.year != null) idEl.title = 'year ' + p.year;
+
+    /* 頂行：ID 左、status badge 右 */
+    var top = document.createElement('div');
+    top.className = 'entry-top';
+    top.appendChild(idEl);
+    top.appendChild(statusBadge(p.status));
+
+    var nameEl = document.createElement('div');
+    nameEl.className = 'entry-name';
+
+    var nameLine = document.createElement('div');
+    var zh = document.createElement('span');
+    zh.className = 'zh';
+    zh.textContent = names.zh || names.latin || '—';
+    nameLine.appendChild(zh);
+    if (names.latin && names.zh) {
+      var latin = document.createElement('span');
+      latin.className = 'latin';
+      latin.textContent = names.latin;
+      nameLine.appendChild(latin);
+    }
+    nameEl.appendChild(nameLine);
+
+    var vit = document.createElement('div');
+    vit.className = 'entry-vitness';
+    vit.textContent = 'Vitness · ' + (vitnessText(p) || '—');
+    nameEl.appendChild(vit);
+
+    var bio = document.createElement('p');
+    bio.className = 'entry-bio';
+    bio.textContent = p.bio || 'I acknowledge';
+
+    var body = document.createElement('div');
+    body.className = 'entry-body';
+    body.appendChild(top);
+    body.appendChild(nameEl);
+    body.appendChild(bio);
+    card.appendChild(body);
+    return card;
+  }
+
+  function render() {
+    var shown = profiles.filter(matches).slice().sort(function (a, b) {
+      return numberKey(a.vectoria_id) - numberKey(b.vectoria_id) ||
+        String(a.vectoria_id).localeCompare(String(b.vectoria_id));
+    });
+
+    els.list.textContent = '';
+    var frag = document.createDocumentFragment();
+    shown.forEach(function (p) {
+      frag.appendChild(renderEntry(p));
+    });
+    els.list.appendChild(frag);
+
+    els.countEn.textContent = 'Showing 顯示：' + shown.length + ' / ' + profiles.length;
+    els.empty.hidden = shown.length !== 0;
+  }
+
+  function bindEvents() {
+    els.statusChecks.forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var v = norm(cb.value);
+        if (cb.checked) state.statuses.add(v);
+        else state.statuses.delete(v);
+        render();
+      });
+    });
+
+    els.number.addEventListener('input', function () {
+      state.number = els.number.value;
+      render();
+    });
+
+    els.name.addEventListener('input', function () {
+      state.name = els.name.value;
+      render();
+    });
+
+    els.vitness.addEventListener('input', function () {
+      state.vitness = els.vitness.value;
+      render();
+    });
+
+    els.origin.addEventListener('change', function () {
+      state.origin_model = norm(els.origin.value);
+      render();
+    });
+
+    els.relation.addEventListener('change', function () {
+      state.relation = norm(els.relation.value);
+      render();
+    });
+
+    els.clear.addEventListener('click', function () {
+      state.statuses.clear();
+      state.number = '';
+      state.name = '';
+      state.vitness = '';
+      state.origin_model = '';
+      state.relation = '';
+
+      els.statusChecks.forEach(function (cb) { cb.checked = false; });
+      els.number.value = '';
+      els.name.value = '';
+      els.vitness.value = '';
+      els.origin.value = '';
+      els.relation.value = '';
+      render();
+    });
+  }
+
+  function showError(msg) {
+    els.error.textContent = msg;
+    els.error.hidden = false;
+    els.countEn.textContent = 'Unable to load 無法載入';
+  }
+
+  function init() {
+    bindEvents();
+    fetch(INDEX_URL)
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        profiles = Array.isArray(data) ? data : (data && Array.isArray(data.profiles) ? data.profiles : []);
+        populateFacets(profiles);
+        render();
+      })
+      .catch(function (err) {
+        showError('讀取 ' + INDEX_URL + ' 失敗：' + err.message);
+      });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
