@@ -406,6 +406,14 @@ a.entry:focus-visible {
   letter-spacing: 0.01em;
   color: var(--muted);
   overflow-wrap: anywhere;
+  /* 固定 2 行高（短 bio 都佔 2 行位）→ 下面 ID/status/name/Vitness 每張卡對齊；長過 2 行 clamp */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-height: 3em;      /* 2 行 × line-height 1.5 */
+  max-height: 3em;
 }
 /* 相片正下方那句（I acknowledge）：置中、細字 muted */
 .entry-bio--ack {

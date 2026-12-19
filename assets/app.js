@@ -129,14 +129,23 @@
     card.dataset.vectoriaId = p.vectoria_id || '';
     if (id) card.href = encodeURIComponent(id) + '/';
 
-    /* 頭像 face-VS-xx.png（正方形裁切置中）；冇相就隱藏，唔爆圖。證卡面 VS-xx.png 唔同檔，唔會撞 */
+    /* 頭像：先試 face-VS-xx.png（方形相）→ 失敗退返 card.photo 同名檔 VS-xx.png（同 profile 頁同一條鏈）→ 都冇就隱藏，唔爆圖 */
     if (id) {
       var photo = document.createElement('img');
+      var photoBase = '../data/photos/';
+      var encId = encodeURIComponent(id);
       photo.className = 'entry-photo';
-      photo.src = '../data/photos/face-' + encodeURIComponent(id) + '.png';
+      photo.src = photoBase + 'face-' + encId + '.png';
       photo.alt = '';
       photo.loading = 'lazy';
-      photo.addEventListener('error', function () { photo.hidden = true; });
+      photo.addEventListener('error', function () {
+        if (photo.dataset.fallback) {
+          photo.hidden = true;
+          return;
+        }
+        photo.dataset.fallback = '1';
+        photo.src = photoBase + encId + '.png';
+      });
       card.appendChild(photo);
     }
 
@@ -175,6 +184,7 @@
     var bio = document.createElement('p');
     bio.className = 'entry-bio entry-bio--ack';
     bio.textContent = p.bio || 'I acknowledge';
+    if (p.bio) bio.title = p.bio;   /* 卡面 clamp 2 行；hover 可睇全文 */
 
     var body = document.createElement('div');
     body.className = 'entry-body';

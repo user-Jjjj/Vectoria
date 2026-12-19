@@ -1,0 +1,123 @@
+/* Vectoria demo · 編輯頁（/edit/）— 補在 register.css 之上
+   沿用 .page-register 全部表單元件；只加 lookup／狀態／變更清單。 */
+
+/* lookup（輸入 VS 號） */
+.edit-lookup {
+  margin: 0 0 26px;
+  padding: 16px 22px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.edit-lookup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.edit-lookup input[type="text"] {
+  width: 190px;
+  max-width: 100%;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--text);
+  padding: 9px 11px;
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.45;
+  letter-spacing: 0.06em;
+  outline: none;
+}
+.edit-lookup input[type="text"]::placeholder {
+  color: rgba(143, 149, 196, 0.5);
+  letter-spacing: 0;
+}
+.edit-lookup input[type="text"]:focus {
+  border-color: var(--indigo);
+  box-shadow: 0 0 0 2px rgba(91, 91, 240, 0.25);
+}
+.edit-lookup input.is-invalid {
+  border-color: rgba(255, 138, 138, 0.78) !important;
+  box-shadow: 0 0 0 2px rgba(255, 138, 138, 0.16);
+}
+.edit-lookup .reg-hint code,
+.edit-status code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  color: #dfe3ff;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(10, 12, 28, 0.55);
+  overflow-wrap: anywhere;
+}
+.page-edit .reg-hint a,
+.page-edit .edit-status a {
+  color: var(--cyan);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(63, 208, 232, 0.45);
+}
+.page-edit .reg-hint a:hover,
+.page-edit .edit-status a:hover { color: #9fecfa; border-bottom-color: currentColor; }
+
+/* 載入後狀態 */
+.edit-status {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(63, 208, 232, 0.34);
+  border-left: 3px solid var(--cyan);
+  border-radius: 8px;
+  background: rgba(63, 208, 232, 0.07);
+  font-size: 13px;
+  line-height: 1.65;
+  color: #c9ccff;
+  overflow-wrap: anywhere;
+}
+.edit-status p { margin: 0 0 4px; }
+.edit-status p:last-child { margin-bottom: 0; }
+.edit-status strong { color: #ffffff; font-weight: 600; }
+.edit-status .edit-locked { color: #ffd28f; }
+.edit-status .edit-warn { color: #ffb3b3; }
+
+/* 變更清單（輸出區） */
+.edit-changes {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.edit-changes code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  color: #ffd28f;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(10, 12, 28, 0.55);
+}
+
+/* 「沒有刪除入口」註腳：英文在前、中文（書面語）在後 */
+.edit-nodelete {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: rgba(255, 210, 143, 0.88);
+  letter-spacing: 0;
+}
+.edit-nodelete .edit-nodelete-zh {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: rgba(255, 210, 143, 0.7);
+}
+
+/* 未載入：整份表單灰住（fieldset disabled 已經係原生 disabled） */
+.page-edit .reg-section:disabled {
+  opacity: 0.55;
+}
+.page-edit .reg-section:disabled input,
+.page-edit .reg-section:disabled select,
+.page-edit .reg-section:disabled textarea,
+.page-edit .reg-section:disabled button {
+  cursor: not-allowed;
+}

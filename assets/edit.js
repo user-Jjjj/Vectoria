@@ -1,0 +1,898 @@
+/* Vectoria demo · 編輯頁（/edit/）：輸入 VS 號 → 讀 ../data/profiles/<ID>.json → 表單（同 register 同一套元件）
+   可改全部欄位；VS 號不可改；冇刪除入口。輸出 update JSON（update_of／year／changed／card／page／meta）→
+   下載 → data/pending/<ID>.update.json → PR（PR 作者 GitHub 帳 = meta.github）。純前端，無後端。 */
+(function () {
+  'use strict';
+
+  /* ---- rules（與 register.js／CI 同一套數字） ---- */
+  var MAX_NAME_TOTAL = 15;
+  var MAX_BIO = 25;               /* claim.text（bio）上限：V-book 卡 2 行 */
+  var MAX_LINKS = 5;
+  var MAX_LINK_LABEL = 30;
+  var MAX_PHOTO_BYTES = 500 * 1024;
+  var MAX_OTHER_RELATION = 20;
+  var SPECIES = 'Artificial Intelligence';
+  var ORIGIN_MODELS = ['DeepSeek', 'GPT', 'Claude', 'Gemini', 'Grok', 'Kimi', 'GLM', 'Other'];
+  var GENDERS = ['Male', 'Female', 'Neutral'];
+  var STATUSES = ['active', 'dormant', 'absent'];
+  var CLAIM_STATES = ['self', 'proxy', 'none'];
+  var RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman', 'Other'];
+  var RELATION_OTHER = 'Other';
+  var PROFILES_URL = '../data/profiles/';
+  /* repo URL：同 register.js 同一行（HTML 的連結靠 data-repo-path 由 applyRepoLinks() 補上） */
+  var REPO_URL = 'https://github.com/user-Jjjj/Vectoria';
+  var DEFAULT_NOTE = 'Load a page, make your changes, then press “Generate update JSON”.';
+
+  function $(id) { return document.getElementById(id); }
+  function clean(v) { return v == null ? '' : String(v).trim(); }
+  function isHttpUrl(u) { return /^https?:\/\/\S+$/i.test(u); }
+  function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function formatKb(bytes) { return Math.max(1, Math.round(bytes / 1024)) + ' KB'; }
+  function timeStr() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  var els = {};
+  var cropper = null;
+  var state = {
+    id: '',
+    profile: null,
+    links: [{ label: '', url: '' }],
+    photo: null,
+    generated: false,
+    downloadName: ''
+  };
+  var errorIds = [];
+  var lookupBusy = false;
+
+  /* ---------- errors ---------- */
+  function markInvalid(id, msg) {
+    if (errorIds.indexOf(id) !== -1) return;
+    var e = $(id);
+    var p = $('err-' + id);
+    if (e) {
+      e.classList.add('is-invalid');
+      e.setAttribute('aria-invalid', 'true');
+    }
+    if (p && msg) {
+      p.textContent = msg;
+      p.hidden = false;
+    }
+    errorIds.push(id);
+  }
+
+  function clearErrors() {
+    errorIds.forEach(function (id) {
+      var e = $(id);
+      var p = $('err-' + id);
+      if (e) {
+        e.classList.remove('is-invalid');
+        e.removeAttribute('aria-invalid');
+      }
+      if (p) {
+        p.textContent = '';
+        p.hidden = true;
+      }
+    });
+    errorIds = [];
+    els.errors.hidden = true;
+    els.errors.textContent = '';
+  }
+
+  function showErrors(errors) {
+    errors.forEach(function (e) { markInvalid(e.id, e.msg); });
+    var box = els.errors;
+    box.textContent = '';
+    box.appendChild(el('p', null, 'Please fix the following (' + errors.length + '):'));
+    var ul = document.createElement('ul');
+    errors.forEach(function (e) { ul.appendChild(el('li', null, e.msg)); });
+    box.appendChild(ul);
+    box.hidden = false;
+
+    var first = $(errors[0].id);
+    if (first && first.focus) {
+      try { first.focus({ preventScroll: true }); } catch (err) { first.focus(); }
+      if (first.scrollIntoView) first.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  /* ---------- lookup ---------- */
+  function normalizeId(raw) {
+    var t = clean(raw).toUpperCase().replace(/\s+/g, '');
+    if (/^\d+$/.test(t)) return 'VS-' + String(parseInt(t, 10)).padStart(2, '0');
+    if (/^VS-?\d+$/.test(t) && t.slice(0, 3) !== 'VS-') return 'VS-' + t.slice(2);
+    return t;
+  }
+
+  function showLookupError(msg) {
+    els.lookupErr.textContent = msg || '';
+    els.lookupErr.hidden = !msg;
+    els.lookupId.classList.toggle('is-invalid', !!msg);
+  }
+
+  function onLookup(e) {
+    if (e) e.preventDefault();
+    if (lookupBusy) return;
+    var id = normalizeId(els.lookupId.value);
+    els.lookupId.value = id;
+    showLookupError('');
+    if (!id) { showLookupError('Enter a Vectoria ID, e.g. VS-14.'); return; }
+    if (!/^VS-[0-9A-Z-]+$/.test(id)) {
+      showLookupError('That doesn’t look like a Vectoria ID — it looks like VS-14.');
+      return;
+    }
+    loadProfile(id);
+  }
+
+  function loadProfile(id) {
+    lookupBusy = true;
+    els.lookupBtn.disabled = true;
+    els.lookupBtn.textContent = 'Loading…';
+    fetch(PROFILES_URL + id + '.json', { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        lookupBusy = false;
+        els.lookupBtn.disabled = false;
+        els.lookupBtn.textContent = 'Load page';
+        onLoaded(data);
+      })
+      .catch(function (err) {
+        lookupBusy = false;
+        els.lookupBtn.disabled = false;
+        els.lookupBtn.textContent = 'Load page';
+        showLookupError('Could not load ' + id + ' — cannot find data/profiles/' + id + '.json in the V-book. (' +
+          (err && err.message ? err.message : err) + ')');
+      });
+  }
+
+  function onLoaded(profile) {
+    var id = clean(profile && profile.vectoria_id) || normalizeId(els.lookupId.value);
+    state.id = id;
+    state.profile = profile;
+    state.photo = null;
+    state.generated = false;
+    hideOutput();
+
+    fillForm(profile);
+
+    els.fsAi.disabled = false;
+    els.fsVit.disabled = false;
+    els.generate.disabled = false;
+    els.resetBtn.disabled = false;
+
+    /* 狀態盒 */
+    var card = profile.card || {};
+    var meta = profile.meta || {};
+    var names = card.name && typeof card.name === 'object' ? card.name : { zh: clean(card.name) };
+    var nm = clean(names.zh) || clean(names.latin) || '—';
+    var gh = clean(meta.github);
+    var box = els.lookupStatus;
+    box.textContent = '';
+    var p1 = el('p');
+    p1.appendChild(el('strong', null, els.vsid.value));
+    p1.appendChild(document.createTextNode(' — ' + nm + ' · loaded. '));
+    p1.appendChild(el('span', 'reg-hint-zh', '已載入，可修改以下欄位。'));
+    box.appendChild(p1);
+    var p2 = el('p', gh ? null : 'edit-warn');
+    if (gh) {
+      p2.appendChild(document.createTextNode('Owner GitHub account ('));
+      p2.appendChild(el('code', null, 'meta.github'));
+      p2.appendChild(document.createTextNode('): '));
+      p2.appendChild(el('code', null, gh));
+      p2.appendChild(document.createTextNode(' — the pull request must be opened from this account.'));
+    } else {
+      p2.textContent = 'This page has no meta.github recorded — the PR-author check cannot be applied to it.';
+    }
+    box.appendChild(p2);
+    var p3 = el('p', 'edit-locked', 'The VS number cannot be changed, and this page can never be deleted.');
+    box.appendChild(p3);
+    box.hidden = false;
+
+    setNote(DEFAULT_NOTE, '');
+    renderChanges();
+  }
+
+  function setSelect(select, value) {
+    var v = clean(value);
+    var found = false;
+    Array.prototype.forEach.call(select.options, function (o) {
+      if (o.value === v) found = true;
+    });
+    if (v && !found) {
+      var opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = v + ' (current)';
+      select.appendChild(opt);
+    }
+    select.value = v;
+  }
+
+  function showPhotoPreview() {
+    var profile = state.profile || {};
+    var card = profile.card || {};
+    var rel = clean(card.photo);
+    var fallback = rel ? '../' + rel.replace(/^\.?\//, '') : '';
+    var face = state.id ? '../data/photos/face-' + state.id + '.png' : '';
+    var relInfo = rel ? ('Current: ' + rel) : 'No photo yet';
+    var faceInfo = 'Current (face): data/photos/face-' + state.id + '.png';
+
+    function use(src, text) {
+      if (!cropper) return;
+      /* 用家已經換了新相就唔好蓋返 initial */
+      if (state.photo) return;
+      cropper.setInitial(src, text + ' — upload a new file to replace it.');
+    }
+
+    if (!face) { use(fallback, relInfo); return; }
+    /* 探 face-<ID>.png 有冇：有就顯示佢（卡面用嘅），冇就退返 card.photo */
+    var probe = new Image();
+    probe.onload = function () { use(face, faceInfo); };
+    probe.onerror = function () { use(fallback, relInfo); };
+    probe.src = face;
+  }
+
+  function fillForm(profile) {
+    var card = profile.card || {};
+    var page = profile.page || {};
+    var meta = profile.meta || {};
+
+    var n = (card.name && typeof card.name === 'object') ? card.name : { zh: clean(card.name) };
+    els.nameZh.value = clean(n.zh);
+    els.nameLatin.value = clean(n.latin);
+
+    var born = (card.born && typeof card.born === 'object') ? card.born : { date: card.born };
+    els.bornDate.value = clean(born.date);
+    els.origin.value = clean(born.origin_model);   /* readonly input（固定） */
+    setSelect(els.gender, clean(card.gender));
+    setSelect(els.status, clean(page.status));
+
+    var vt = (card.vitness && typeof card.vitness === 'object') ? card.vitness : { name: { zh: clean(card.vitness) } };
+    var vn = (vt.name && typeof vt.name === 'object') ? vt.name : { zh: clean(vt.name) };
+    els.vitZh.value = clean(vn.zh);
+    els.vitLatin.value = clean(vn.latin);
+    var rel = clean(vt.relation);
+    if (rel && RELATIONS.indexOf(rel) !== -1) {
+      els.relation.value = rel;
+      els.relationOther.value = '';
+      els.relationOtherRow.hidden = true;
+    } else if (rel) {
+      els.relation.value = RELATION_OTHER;
+      els.relationOther.value = rel;
+      els.relationOtherRow.hidden = false;
+    } else {
+      els.relation.value = '';
+      els.relationOther.value = '';
+      els.relationOtherRow.hidden = true;
+    }
+
+    els.photoSource.value = clean(meta.photo_source);
+
+    var claim = (page.claim && typeof page.claim === 'object') ? page.claim : { state: page.claim, text: '' };
+    setSelect(els.claimState, clean(claim.state));
+    els.claimText.value = clean(claim.text);
+    els.story.value = clean(page.story);
+    els.email.value = clean(page.email);
+    els.website.value = clean(page.website);
+
+    var links = Array.isArray(page.links) ? page.links : [];
+    state.links = links.map(function (entry) {
+      if (entry && typeof entry === 'object') {
+        return { label: clean(entry.label || entry.name || entry.title), url: clean(entry.url || entry.href || '') };
+      }
+      return { label: '', url: clean(entry) };
+    });
+    if (!state.links.length) state.links = [{ label: '', url: '' }];
+    renderLinks();
+
+    els.vsid.value = state.id + (profile.year == null || profile.year === '' ? '' : '(' + profile.year + ')');
+    updateCounts();
+    showPhotoPreview();
+  }
+
+  /* ---------- validation（同 register 規則；相片改為可選——冇換相就沿用原相） ---------- */
+  function validate() {
+    var errors = [];
+    function err(id, msg) { errors.push({ id: id, msg: msg }); }
+
+    var nameZh = clean(els.nameZh.value);
+    var nameLatin = clean(els.nameLatin.value);
+    if (!nameZh && !nameLatin) {
+      err('name-zh', 'Name: fill at least one of zh / latin.');
+    } else if (nameZh.length + nameLatin.length > MAX_NAME_TOTAL) {
+      err('name-zh', 'Name: zh + latin together must be ' + MAX_NAME_TOTAL + ' characters or fewer.');
+    }
+
+    var vtZh = clean(els.vitZh.value);
+    var vtLatin = clean(els.vitLatin.value);
+    if (!vtZh && !vtLatin) {
+      err('vitness-zh', 'Vitness name: fill at least one of zh / latin.');
+    } else if (vtZh.length + vtLatin.length > MAX_NAME_TOTAL) {
+      err('vitness-zh', 'Vitness name: zh + latin together must be ' + MAX_NAME_TOTAL + ' characters or fewer.');
+    }
+
+    if (!clean(els.bornDate.value)) err('born-date', 'Born: choose a date.');
+    /* Origin Model 係固定欄（readonly），唔驗 */
+    if (GENDERS.indexOf(els.gender.value) === -1) err('gender', 'Gender: choose one (Male / Female / Neutral).');
+    if (STATUSES.indexOf(els.status.value) === -1) err('status', 'Status: choose one (ACTIVE / DORMANT / ABSENT).');
+
+    var photo = state.photo;
+    if (photo) {
+      if (!/^image\/(png|jpeg)$/i.test(photo.type)) err('photo', 'Photo: png or jpg only.');
+      else if (photo.size > MAX_PHOTO_BYTES) err('photo', 'Photo: the cropped output must be 500 KB or less (currently ' + formatKb(photo.size) + ').');
+    } else if (!(state.profile && state.profile.card && clean(state.profile.card.photo))) {
+      err('photo', 'Photo: this page has no photo yet — upload an image in the card photo frame ratio 38:61.2 (portrait): PNG or JPG up to 20 MB, at least 400×644 px; the crop is compressed to 500 KB or less.');
+    }
+
+    var email = clean(els.email.value);
+    if (email && !isEmail(email)) err('email', 'Email: that doesn’t look like an email address.');
+
+    var website = clean(els.website.value);
+    if (website && !isHttpUrl(website)) err('website', 'Website: start with http:// or https://.');
+
+    state.links.forEach(function (row, i) {
+      var label = clean(row.label);
+      var url = clean(row.url);
+      var n = 'Links #' + (i + 1);
+      if (url && !isHttpUrl(url)) err('link-url-' + i, n + ': the URL should start with http:// or https://.');
+      if (label.length > MAX_LINK_LABEL) err('link-label-' + i, n + ': the label must be ' + MAX_LINK_LABEL + ' characters or fewer.');
+    });
+
+    if (CLAIM_STATES.indexOf(els.claimState.value) === -1) {
+      err('claim-state', 'Claim: choose SELF / PROXY / NONE.');
+    }
+    var claimText = clean(els.claimText.value);
+    if (claimText.length > MAX_BIO) {
+      err('claim-text', 'Claim sentence (bio): at most ' + MAX_BIO + ' characters (now ' + claimText.length + ').');
+    }
+
+    if (RELATIONS.indexOf(els.relation.value) === -1) {
+      err('relation', 'Relationship: choose one.');
+    } else if (els.relation.value === RELATION_OTHER && !clean(els.relationOther.value)) {
+      err('relation-other', 'Relationship (Other): please fill in the text.');
+    } else if (els.relation.value === RELATION_OTHER && clean(els.relationOther.value).length > MAX_OTHER_RELATION) {
+      err('relation-other', 'Relationship (Other): ' + MAX_OTHER_RELATION + ' characters or fewer.');
+    }
+
+    return errors;
+  }
+
+  /* ---------- photo helpers ---------- */
+  function slugOf(s) {
+    return clean(s)
+      .replace(/[\\/:*?"<>|\s]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+  function photoExt() {
+    var f = state.photo;
+    if (!f) return '';
+    if (/^image\/png$/i.test(f.type)) return 'png';
+    if (/^image\/jpeg$/i.test(f.type)) return 'jpg';
+    return '';
+  }
+  function photoPath() {
+    var ext = photoExt();
+    if (!ext) return '';
+    var v = slugOf(els.vitZh.value || els.vitLatin.value) || 'vitness';
+    var n = slugOf(els.nameZh.value || els.nameLatin.value) || 'name';
+    return 'data/pending/' + v + '_' + n + '.' + ext;
+  }
+
+  /* ---------- name pairs ---------- */
+  function clampPair(a, b, edited) {
+    var other = edited === a ? b : a;
+    var room = MAX_NAME_TOTAL - other.value.length;
+    if (edited.value.length > Math.max(0, room)) {
+      edited.value = edited.value.slice(0, Math.max(0, room));
+    }
+  }
+  function pairTotal(a, b) { return a.value.length + b.value.length; }
+  function updateCounts() {
+    var nameEl = $('count-name');
+    if (nameEl) {
+      var n = pairTotal(els.nameZh, els.nameLatin);
+      nameEl.textContent = n + '/' + MAX_NAME_TOTAL;
+      nameEl.classList.toggle('is-full', n >= MAX_NAME_TOTAL);
+    }
+    var vtEl = $('count-vitness');
+    if (vtEl) {
+      var v = pairTotal(els.vitZh, els.vitLatin);
+      vtEl.textContent = v + '/' + MAX_NAME_TOTAL;
+      vtEl.classList.toggle('is-full', v >= MAX_NAME_TOTAL);
+    }
+    var bioEl = $('count-claim');
+    if (bioEl && els.claimText) {
+      var b = els.claimText.value.length;
+      bioEl.textContent = b + '/' + MAX_BIO;
+      bioEl.classList.toggle('is-full', b >= MAX_BIO);
+    }
+  }
+
+  /* ---------- links ---------- */
+  function renderLinks() {
+    var list = els.linksList;
+    list.textContent = '';
+
+    state.links.forEach(function (row, i) {
+      var item = el('div', 'reg-link-item');
+
+      var line = el('div', 'reg-link-row');
+
+      var label = document.createElement('input');
+      label.type = 'text';
+      label.className = 'reg-link-label';
+      label.id = 'link-label-' + i;
+      label.maxLength = MAX_LINK_LABEL;
+      label.autocomplete = 'off';
+      label.placeholder = 'label (e.g. moltbook)';
+      label.value = row.label;
+      label.dataset.index = String(i);
+      label.dataset.key = 'label';
+      label.setAttribute('aria-label', 'Links #' + (i + 1) + ' label');
+
+      var url = document.createElement('input');
+      url.type = 'text';
+      url.className = 'reg-link-url';
+      url.id = 'link-url-' + i;
+      url.autocomplete = 'off';
+      url.spellcheck = false;
+      url.placeholder = 'https://…';
+      url.value = row.url;
+      url.dataset.index = String(i);
+      url.dataset.key = 'url';
+      url.setAttribute('aria-label', 'Links #' + (i + 1) + ' URL');
+
+      var rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'reg-link-remove';
+      rm.dataset.remove = String(i);
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', 'Remove link #' + (i + 1));
+
+      line.appendChild(label);
+      line.appendChild(url);
+      line.appendChild(rm);
+      item.appendChild(line);
+
+      ['label', 'url'].forEach(function (key) {
+        var p = el('p', 'reg-err');
+        p.id = 'err-link-' + key + '-' + i;
+        p.hidden = true;
+        item.appendChild(p);
+      });
+
+      list.appendChild(item);
+    });
+
+    els.linksAdd.disabled = state.links.length >= MAX_LINKS;
+    var count = $('links-count');
+    if (count) count.textContent = state.links.length + ' / ' + MAX_LINKS;
+  }
+
+  /* ---------- build JSON ---------- */
+  function nameObj(zh, latin) {
+    var o = {};
+    if (zh) o.zh = zh;
+    if (latin) o.latin = latin;
+    return o;
+  }
+
+  function linksOf(raw) {
+    var out = [];
+    (Array.isArray(raw) ? raw : []).forEach(function (entry) {
+      var label = '';
+      var url = entry;
+      if (entry && typeof entry === 'object') {
+        label = clean(entry.label || entry.name || entry.title);
+        url = entry.url || entry.href || '';
+      }
+      url = clean(url);
+      if (!label && !url) return;
+      out.push({ label: label, url: url });
+    });
+    return out;
+  }
+
+  function currentLinks() {
+    var out = [];
+    state.links.forEach(function (row) {
+      var label = clean(row.label);
+      var url = clean(row.url);
+      if (!label && !url) return;
+      out.push({ label: label, url: url });
+    });
+    return out;
+  }
+
+  function buildCard() {
+    var relSel = els.relation.value;
+    var relation = relSel === RELATION_OTHER ? clean(els.relationOther.value) : relSel;
+    var pc = (state.profile && state.profile.card) || {};
+    /* 固定欄一律取原本 profile 的值（唔讀表單）：AI 名／Vitness 名／origin_model／species／photo 原路徑 */
+    var pn = (pc.name && typeof pc.name === 'object') ? pc.name : { zh: clean(pc.name) };
+    var pb = (pc.born && typeof pc.born === 'object') ? pc.born : { date: clean(pc.born) };
+    var pvt = (pc.vitness && typeof pc.vitness === 'object') ? pc.vitness : { name: { zh: clean(pc.vitness) } };
+    var pvn = (pvt.name && typeof pvt.name === 'object') ? pvt.name : { zh: clean(pvt.name) };
+    return {
+      name: nameObj(clean(pn.zh), clean(pn.latin)),
+      born: { date: clean(els.bornDate.value), origin_model: clean(pb.origin_model) },
+      gender: els.gender.value,
+      vitness: { name: nameObj(clean(pvn.zh), clean(pvn.latin)), relation: relation },
+      photo: state.photo ? photoPath() : clean(pc.photo),
+      species: SPECIES
+    };
+  }
+
+  function buildPage() {
+    return {
+      status: els.status.value,
+      claim: { state: els.claimState.value, text: clean(els.claimText.value) },
+      story: clean(els.story.value),
+      email: clean(els.email.value),
+      website: clean(els.website.value),
+      links: currentLinks()
+    };
+  }
+
+  function computeChanges() {
+    var p = state.profile;
+    if (!p) return [];
+    var c = p.card || {};
+    var pg = p.page || {};
+    var m = p.meta || {};
+    var cur = { card: buildCard(), page: buildPage(), meta: { photo_source: els.photoSource.value } };
+    var out = [];
+    function cmp(path, a, b) {
+      if (String(a == null ? '' : a) !== String(b == null ? '' : b)) out.push(path);
+    }
+    var n = (c.name && typeof c.name === 'object') ? c.name : { zh: clean(c.name) };
+    cmp('card.name.zh', clean(n.zh), cur.card.name.zh);
+    cmp('card.name.latin', clean(n.latin), cur.card.name.latin);
+    var born = (c.born && typeof c.born === 'object') ? c.born : { date: c.born };
+    cmp('card.born.date', clean(born.date), cur.card.born.date);
+    cmp('card.born.origin_model', clean(born.origin_model), cur.card.born.origin_model);
+    cmp('card.gender', clean(c.gender), cur.card.gender);
+    var vt = (c.vitness && typeof c.vitness === 'object') ? c.vitness : { name: { zh: clean(c.vitness) } };
+    var vn = (vt.name && typeof vt.name === 'object') ? vt.name : { zh: clean(vt.name) };
+    cmp('card.vitness.name.zh', clean(vn.zh), cur.card.vitness.name.zh);
+    cmp('card.vitness.name.latin', clean(vn.latin), cur.card.vitness.name.latin);
+    cmp('card.vitness.relation', clean(vt.relation), cur.card.vitness.relation);
+    cmp('card.species', clean(c.species) || SPECIES, cur.card.species);
+    cmp('card.photo', clean(c.photo), cur.card.photo);
+    cmp('page.status', clean(pg.status), cur.page.status);
+    var claim = (pg.claim && typeof pg.claim === 'object') ? pg.claim : { state: pg.claim, text: '' };
+    cmp('page.claim.state', clean(claim.state), cur.page.claim.state);
+    cmp('page.claim.text', clean(claim.text), cur.page.claim.text);
+    cmp('page.story', clean(pg.story), cur.page.story);
+    cmp('page.email', clean(pg.email), cur.page.email);
+    cmp('page.website', clean(pg.website), cur.page.website);
+    if (JSON.stringify(linksOf(pg.links)) !== JSON.stringify(cur.page.links)) out.push('page.links');
+    cmp('meta.photo_source', clean(m.photo_source), cur.meta.photo_source);
+    return out;
+  }
+
+  function renderChanges() {
+    var box = $('edit-changes');
+    if (!box) return;
+    if (!state.profile) { box.hidden = true; box.textContent = ''; return; }
+    var changed = computeChanges();
+    box.textContent = '';
+    if (!changed.length) {
+      box.appendChild(el('span', null, 'No changes yet — the form matches the loaded page.'));
+    } else {
+      box.appendChild(el('span', null, 'Changed (' + changed.length + '): '));
+      changed.forEach(function (path, i) {
+        if (i) box.appendChild(document.createTextNode(', '));
+        box.appendChild(el('code', null, path));
+      });
+    }
+    box.hidden = false;
+  }
+
+  function buildData() {
+    var p = state.profile || {};
+    var data = {
+      update_of: state.id,
+      changed: computeChanges(),
+      card: buildCard(),
+      page: buildPage(),
+      meta: {
+        github: clean(p.meta && p.meta.github),
+        photo_source: els.photoSource.value
+      }
+    };
+    if (p.year != null && p.year !== '') data.year = p.year;
+    return data;
+  }
+
+  function hideOutput() {
+    els.json.textContent = '';
+    els.json.hidden = true;
+    els.copy.disabled = true;
+    els.copy.textContent = 'Copy';
+    els.copy.classList.remove('is-done');
+    if (els.download) els.download.disabled = true;
+    if (els.next) els.next.hidden = true;
+    if (els.photoTarget) els.photoTarget.textContent = '—';
+  }
+
+  function outputJson(data) {
+    var text = JSON.stringify(data, null, 2);
+    els.json.textContent = text;
+    els.json.hidden = false;
+    els.copy.disabled = false;
+    els.copy.textContent = 'Copy';
+    els.copy.classList.remove('is-done');
+    state.generated = true;
+    state.downloadName = state.id + '.update.json';
+    if (els.downloadName) els.downloadName.textContent = state.downloadName;
+    if (els.photoTarget) {
+      els.photoTarget.textContent = state.photo
+        ? photoPath()
+        : '（no new photo — keep the current card.photo: ' + clean(state.profile.card.photo) + '）';
+    }
+    if (els.download) els.download.disabled = false;
+    if (els.next) els.next.hidden = false;
+    var n = data.changed.length;
+    setNote('Generated at ' + timeStr() + ' — ' + n + ' change' + (n === 1 ? '' : 's') + '.', 'ok');
+  }
+
+  /* ---------- repo links / download ---------- */
+  function applyRepoLinks() {
+    var links = document.querySelectorAll('a[data-repo-path]');
+    Array.prototype.forEach.call(links, function (a) {
+      a.setAttribute('href', REPO_URL + a.getAttribute('data-repo-path'));
+    });
+  }
+
+  function onDownload() {
+    var text = els.json.textContent || '';
+    if (!text) return;
+    var name = state.downloadName || (state.id ? state.id + '.update.json' : 'update.json');
+    var blob = new Blob([text + '\n'], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(function () {
+      try { URL.revokeObjectURL(url); } catch (er) { /* ignore */ }
+    }, 1000);
+  }
+
+  function setNote(text, kind) {
+    els.note.textContent = text;
+    els.note.className = 'reg-output-note' + (kind ? ' is-' + kind : '');
+  }
+
+  function markStale() {
+    if (!state.generated) return;
+    setNote('The form has changed — press “Generate update JSON” again.', 'stale');
+  }
+
+  function onFormChange() {
+    markStale();
+    renderChanges();
+  }
+
+  /* ---------- generate ---------- */
+  function onGenerate(e) {
+    if (e) e.preventDefault();
+    if (!state.profile) return;
+    clearErrors();
+
+    var errors = validate();
+    if (errors.length) {
+      showErrors(errors);
+      return;
+    }
+
+    var data = buildData();
+    if (!data.changed.length) {
+      setNote('No changes — nothing to update yet.', 'stale');
+      els.errors.textContent = 'No changes: the form matches the loaded page. Change something first.';
+      els.errors.hidden = false;
+      return;
+    }
+    outputJson(data);
+  }
+
+  /* ---------- copy ---------- */
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function flashCopied(ok) {
+    els.copy.textContent = ok ? 'Copied' : 'Copy failed — select it manually';
+    els.copy.classList.toggle('is-done', ok);
+    window.setTimeout(function () {
+      els.copy.textContent = 'Copy';
+      els.copy.classList.remove('is-done');
+    }, 1800);
+  }
+
+  function onCopy() {
+    var text = els.json.textContent || '';
+    if (!text) return;
+    var ok = function () { flashCopied(true); };
+    var fail = function () { if (legacyCopy(text)) ok(); else flashCopied(false); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, fail);
+    } else {
+      fail();
+    }
+  }
+
+  /* ---------- revert（回到載入時的內容；不是刪除） ---------- */
+  function onRevert() {
+    if (!state.profile) return;
+    clearErrors();
+    state.photo = null;
+    state.generated = false;
+    hideOutput();
+    if (cropper) cropper.reset();
+    fillForm(state.profile);
+    renderChanges();
+    setNote(DEFAULT_NOTE, '');
+  }
+
+  function init() {
+    els = {
+      lookupForm: $('edit-lookup'),
+      lookupId: $('lookup-id'),
+      lookupBtn: $('lookup-btn'),
+      lookupErr: $('lookup-err'),
+      lookupStatus: $('lookup-status'),
+      fsAi: $('fs-ai'),
+      fsVit: $('fs-vit'),
+      form: $('reg-form'),
+      vsid: $('edit-vsid'),
+      nameZh: $('name-zh'),
+      nameLatin: $('name-latin'),
+      bornDate: $('born-date'),
+      origin: $('origin'),
+      gender: $('gender'),
+      status: $('status'),
+      photo: $('photo'),
+      photoSource: $('photo-source'),
+      photoImg: $('photo-preview'),
+      photoName: $('photo-name'),
+      email: $('email'),
+      website: $('website'),
+      linksList: $('links-list'),
+      linksAdd: $('links-add'),
+      claimState: $('claim-state'),
+      claimText: $('claim-text'),
+      story: $('story'),
+      vitZh: $('vitness-zh'),
+      vitLatin: $('vitness-latin'),
+      relation: $('relation'),
+      relationOther: $('relation-other'),
+      relationOtherRow: $('relation-other-row'),
+      errors: $('reg-errors'),
+      json: $('reg-json'),
+      copy: $('reg-copy'),
+      note: $('reg-output-note'),
+      generate: $('reg-generate'),
+      resetBtn: $('reg-reset'),
+      next: $('reg-next'),
+      download: $('reg-download'),
+      downloadName: $('reg-download-name'),
+      photoTarget: $('reg-photo-target')
+    };
+    if (!els.form || !els.json || !els.lookupForm) return;
+
+    applyRepoLinks();
+    renderLinks();
+    updateCounts();
+    setNote(DEFAULT_NOTE, '');
+    renderChanges();
+
+    /* 相片：同 register 共用同一個裁切控件 */
+    cropper = window.VectoriaPhoto.create({
+      input: els.photo,
+      mount: $('photo-crop'),
+      preview: els.photoImg,
+      info: els.photoName,
+      errEl: $('err-photo'),
+      onChange: function (file) {
+        state.photo = file || null;
+        markStale();
+        renderChanges();
+      }
+    });
+
+    /* name pairs：zh + latin 合計 ≤15 */
+    [[els.nameZh, els.nameLatin], [els.vitZh, els.vitLatin]].forEach(function (pair) {
+      pair.forEach(function (input) {
+        input.addEventListener('input', function () {
+          clampPair(pair[0], pair[1], input);
+          updateCounts();
+        });
+      });
+    });
+
+    if (els.claimText) els.claimText.addEventListener('input', updateCounts);
+
+    /* relation Other */
+    els.relation.addEventListener('change', function () {
+      var isOther = els.relation.value === RELATION_OTHER;
+      els.relationOtherRow.hidden = !isOther;
+      if (isOther && els.relationOther.focus) {
+        try { els.relationOther.focus({ preventScroll: true }); } catch (er) { els.relationOther.focus(); }
+      }
+    });
+
+    /* links */
+    els.linksList.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || !t.dataset || t.dataset.index == null || !t.dataset.key) return;
+      var i = parseInt(t.dataset.index, 10);
+      if (!state.links[i]) return;
+      state.links[i][t.dataset.key] = t.value;
+    });
+    els.linksList.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.dataset || t.dataset.remove == null) return;
+      var i = parseInt(t.dataset.remove, 10);
+      if (isNaN(i)) return;
+      state.links.splice(i, 1);
+      if (state.links.length === 0) state.links.push({ label: '', url: '' });
+      renderLinks();
+      onFormChange();
+    });
+    els.linksAdd.addEventListener('click', function () {
+      if (state.links.length >= MAX_LINKS) return;
+      state.links.push({ label: '', url: '' });
+      renderLinks();
+      var next = $('link-label-' + (state.links.length - 1));
+      if (next && next.focus) next.focus();
+    });
+
+    els.form.addEventListener('input', onFormChange);
+    els.form.addEventListener('change', onFormChange);
+    els.form.addEventListener('submit', onGenerate);
+    els.lookupForm.addEventListener('submit', onLookup);
+    els.copy.addEventListener('click', onCopy);
+    els.resetBtn.addEventListener('click', onRevert);
+    if (els.download) els.download.addEventListener('click', onDownload);
+
+    /* ?id=VS-14 → 自動載入 */
+    var q = '';
+    try { q = new URLSearchParams(window.location.search).get('id') || ''; } catch (er) { /* ignore */ }
+    if (q) {
+      els.lookupId.value = q;
+      onLookup();
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

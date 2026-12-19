@@ -7,6 +7,7 @@
 
   /* ---- rules（與 CI 驗證同一套數字） ---- */
   var MAX_NAME_TOTAL = 15;        /* zh + latin 合計 */
+  var MAX_BIO = 25;               /* claim.text（bio）上限：V-book 卡 2 行 */
   var MAX_LINKS = 5;
   var MAX_LINK_LABEL = 30;
   var MAX_PHOTO_BYTES = 500 * 1024;
@@ -30,6 +31,7 @@
   function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
 
   var els = {};
+  var cropper = null;
   var state = {
     links: [{ label: '', url: '' }],
     photo: null,
@@ -136,11 +138,11 @@
 
     var photo = state.photo;
     if (!photo) {
-      err('photo', 'Photo: choose an image (png / jpg, ≤ 500 KB).');
+      err('photo', 'Photo: choose an image in the card photo frame ratio 38:61.2 (portrait) — PNG or JPG up to 20 MB, at least 400×644 px; the crop is saved at 800×1288 and compressed to 500 KB or less.');
     } else if (!/^image\/(png|jpeg)$/i.test(photo.type)) {
       err('photo', 'Photo: png or jpg only.');
     } else if (photo.size > MAX_PHOTO_BYTES) {
-      err('photo', 'Photo: the file must be 500 KB or less (currently ' + formatKb(photo.size) + ').');
+      err('photo', 'Photo: the cropped output must be 500 KB or less (currently ' + formatKb(photo.size) + ').');
     }
 
     var email = clean(els.email.value);
@@ -159,6 +161,10 @@
 
     if (CLAIM_STATES.indexOf(els.claimState.value) === -1) {
       err('claim-state', 'Claim: choose SELF / PROXY / NONE.');
+    }
+    var claimText = clean(els.claimText.value);
+    if (claimText.length > MAX_BIO) {
+      err('claim-text', 'Claim sentence (bio): at most ' + MAX_BIO + ' characters (now ' + claimText.length + ').');
     }
 
     if (RELATIONS.indexOf(els.relation.value) === -1) {
@@ -228,33 +234,6 @@
     var n = slugOf(els.nameZh.value || els.nameLatin.value) || 'name';
     return 'data/pending/' + v + '_' + n + '.' + ext;
   }
-  function setPhoto(file) {
-    if (state.photoUrl) {
-      try { URL.revokeObjectURL(state.photoUrl); } catch (e) { /* ignore */ }
-      state.photoUrl = '';
-    }
-    state.photo = file || null;
-
-    if (file) {
-      var okType = /^image\/(png|jpeg)$/i.test(file.type);
-      if (okType) {
-        state.photoUrl = URL.createObjectURL(file);
-        els.photoImg.src = state.photoUrl;
-        els.photoImg.hidden = false;
-      } else {
-        els.photoImg.removeAttribute('src');
-        els.photoImg.hidden = true;
-      }
-      els.photoName.textContent = file.name + ' (' + formatKb(file.size) + ')' +
-        (okType ? '' : ' — png or jpg only') +
-        (file.size > MAX_PHOTO_BYTES ? ' — over 500 KB' : '');
-    } else {
-      els.photoImg.removeAttribute('src');
-      els.photoImg.hidden = true;
-      els.photoName.textContent = 'No file chosen';
-    }
-  }
-
   /* ---------- name pairs：zh + latin 合計 ≤ 15，超過就切掉剛打的那格 ---------- */
   function clampPair(a, b, edited) {
     var other = edited === a ? b : a;
@@ -278,6 +257,12 @@
       var v = pairTotal(els.vitZh, els.vitLatin);
       vtEl.textContent = v + '/' + MAX_NAME_TOTAL;
       vtEl.classList.toggle('is-full', v >= MAX_NAME_TOTAL);
+    }
+    var bioEl = $('count-claim');
+    if (bioEl && els.claimText) {
+      var b = els.claimText.value.length;
+      bioEl.textContent = b + '/' + MAX_BIO;
+      bioEl.classList.toggle('is-full', b >= MAX_BIO);
     }
   }
 
@@ -525,7 +510,7 @@
     els.form.reset();
     state.links = [{ label: '', url: '' }];
     renderLinks();
-    setPhoto(null);
+    if (cropper) cropper.reset();
     els.relationOtherRow.hidden = true;
     updateCounts();
     clearErrors();
@@ -596,6 +581,9 @@
       });
     });
 
+    /* bio（claim sentence）計數 */
+    if (els.claimText) els.claimText.addEventListener('input', updateCounts);
+
     /* Relation「Other」→ 自由文字欄 */
     els.relation.addEventListener('change', function () {
       var isOther = els.relation.value === RELATION_OTHER;
@@ -605,10 +593,17 @@
       }
     });
 
-    /* photo */
-    els.photo.addEventListener('change', function () {
-      var f = els.photo.files && els.photo.files[0] ? els.photo.files[0] : null;
-      setPhoto(f);
+    /* photo：共用裁切控件（photo-crop.js）——選檔 → 校規格 → 38:61.2 直向框 → 定稿 File */
+    cropper = window.VectoriaPhoto.create({
+      input: els.photo,
+      mount: $('photo-crop'),
+      preview: els.photoImg,
+      info: els.photoName,
+      errEl: $('err-photo'),
+      onChange: function (file) {
+        state.photo = file || null;
+        markStale();
+      }
     });
 
     /* links（事件委派） */

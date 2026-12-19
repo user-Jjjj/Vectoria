@@ -12,7 +12,7 @@ data/pending/<vitness>_<name>.png     ← 同一張相（register 頁會寫 card
 - `<vitness>`＝Vitness 名（`vitness.name.zh` 優先，冇就 `vitness.name.latin`）；`<name>`＝AI 名（`name.zh` 優先，冇就 `name.latin`）。
 - 同 `assets/register.js` 的 `photoPath()` 同一套規矩：`data/pending/` ＋ `slug(zh 或 latin)` ＋ `_` ＋ `slug(zh 或 latin)` ＋ `.png`／`.jpg`（空白同 `\ / : * ? " < > |` 會變 `-`）。
 - 例：若玉為「測試」登記、用 png → `若玉_測試.json` ＋ `若玉_測試.png`，JSON 內 `card.photo` 係 `"data/pending/若玉_測試.png"`。
-- 副檔名：`.png` 或 `.jpg`／`.jpeg`（同 register 頁一樣，≤ 500 KB）。
+- 副檔名：`.png` 或 `.jpg`／`.jpeg`（same as register 頁；register／edit 出圖係 JPEG ≤ 500 KB）。
 - 圖一定要放喺 `data/pending/`（JSON 的 `card.photo` 要指向佢）；轉檔時會搬去 `data/photos/VS-XX.<ext>`。
 - JSON 係 register 頁生成的原樣：`{ card, page, meta }`，**冇** `vectoria_id`／`year`／`meta.registered_date`／`meta.github`——呢啲由 script 補。
 
@@ -30,3 +30,41 @@ node tools/add_profile.mjs             # 真跑
 - `meta.registered_date`／`meta.status_updated`：跑嗰日（本地日期，YYYY-MM-DD）；`meta.github`：留 `""`，有需要事後自己填。
 - 冇 `.json` 就講一句、exit 0；跑完 pending 已刪，再跑一次唔會重複佔號。
 - 一次放多個 pending 都得，按檔名排序逐個處理，號順序遞增。
+
+---
+
+## 更新（edit 頁 → `*.update.json`）
+
+`/edit/`（`edit/index.html`）輸入 VS 號 → 載入 `data/profiles/<ID>.json` → 改可改欄（生日、性別、Vitness 關係、狀態、claim、story、email／website／links、photo、photo_source）→「Generate update JSON」。
+**固定唯讀：AI 名（card.name）、Vitness 名（card.vitness.name）、origin_model、species、VS 號；頁面冇刪除入口。**（`apply_update.mjs` 都會拒絕改前三欄的 update。）
+
+```
+data/pending/VS-14.update.json        ← edit 頁「Download」攞到嘅檔（檔名已係 <ID>.update.json）
+data/pending/<vitness>_<name>.jpg     ← 只有換相先要（update JSON 的 card.photo 會指住佢）
+```
+
+```bash
+node tools/apply_update.mjs --dry-run   # 只印會做乜
+node tools/apply_update.mjs             # 真跑
+```
+
+`apply_update.mjs` 會：
+- 只接受已有 `data/profiles/<ID>.json` 的號（**唔會新建號、唔改號、冇刪除**）。
+- 驗欄位（同 register 一套規則）；`meta.github` 要同 profile 本身一樣（改檔權限：PR 作者＝`meta.github`）。
+- `card`／`page` 以 update 的欄位取代；`vectoria_id`／`year`／`meta.registered_date`／`meta.github` 永不改。
+- `meta.status_updated` = 今日（自動）；`meta.photo_source` 有就跟。
+- 新相 `data/pending/…` → 搬去 `data/photos/<ID>.<ext>`，`card.photo` 改指佢；並移除舊 `face-<ID>.png`（否則卡面仍係舊相）。
+- `data/index.json` 對應那條整條由新 profile 重砌：`name`／`name_latin`／`vitness`（object：`{ name: { zh, latin } }`）／`bio`（`page.claim.text`）／`status`／`relation`／`origin_model`。
+- 想一次把全部 index 條目同 `data/profiles/*.json` 對齊：`node tools/add_profile.mjs --rebuild-index`。
+- 刪走 pending update JSON（＋已搬走的 pending 相）。
+
+## claim（bio）上限
+
+- `page.claim.text`（V-book 卡相片下方那句）**最多 25 字**；register／edit 表單有 `maxlength`、計數同驗證；`add_profile.mjs`／`apply_update.mjs` 都會擋 > 25 字。
+- 卡面顯示固定 2 行高（短 bio 都佔 2 行位），長過 2 行 clamp＋hover 睇全文。
+
+## 相片規格（register 同 edit 共用裁切控件 `assets/photo-crop.js`）
+
+- **直向 38:61.2**（＝ ID card 相框 `.vf-portrait`：闊 38cqw、高 61.2cqw；≈ 95:153）；來源要 ≥ **400×644 px**；**PNG／JPG**；**原圖 ≤ 20 MB**（唔使用戶自己壓）。
+- 上傳後出 38:61.2 直向框：拖框移動、拖右下角縮放（保持比例）、框外遮罩、photo 格即時見 low-res 定稿。來源已經係 400 闊（最細）就鎖定，handle 隱藏＋說明。
+- 出圖：闊 = `min(800, 裁切區自然闊)`（保證 ≥ 400），高 = 闊 × 61.2/38（400×644 … 800×1288）；**裁切後自動壓到 ≤ 500 KB**（先逐步降 JPEG quality，仍然超就縮輸出闊，最細 400），用戶唔使理。

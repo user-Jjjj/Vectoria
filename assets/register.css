@@ -420,9 +420,10 @@
 }
 .reg-photo-preview img {
   flex: none;
-  width: 96px;
-  height: 62px;
+  width: 68px;
+  height: 110px;               /* 直向：卡面相框 38:61.2 */
   object-fit: cover;
+  object-position: 50% 30%;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: #0b0d1f;
@@ -435,12 +436,22 @@
   overflow-wrap: anywhere;
 }
 
-/* claim：state ＋ 一句話 */
+/* claim：state ＋ 一句話（≤ 25 字，右下計數） */
 .reg-claim-row {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
   gap: 12px;
   align-items: start;
+}
+.reg-claim-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.reg-claim-text .reg-count {
+  align-self: flex-end;
+  line-height: 1.2;
 }
 @media (max-width: 560px) {
   .reg-claim-row { grid-template-columns: minmax(0, 1fr); }
@@ -733,6 +744,74 @@
   display: flex;
   justify-content: center;
 }
+
+/* ---------- ID photo cropper（register + edit 共用；photo-crop.js 建 DOM） ---------- */
+.crop { display: none; margin-top: 12px; max-width: 420px; }
+.crop.is-open { display: block; }
+.crop-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  line-height: 0;
+  background: #090b1a;
+  border: 1px solid var(--line);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.crop-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+/* 38:61.2 直向框（卡面相框）：框外一大片 box-shadow 做遮罩（闊高由 photo-crop.js 寫 px） */
+.crop-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 120px;
+  height: 120px;
+  box-sizing: border-box;
+  border: 2px solid #e6f2ff;
+  box-shadow: 0 0 0 9999px rgba(4, 6, 16, 0.62);
+  cursor: grab;
+  touch-action: none;
+}
+.crop-box.is-dragging { cursor: grabbing; }
+.crop-box.is-corner { cursor: nwse-resize; }
+.crop-box:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.crop-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right,
+      transparent 0, transparent 33.1%, rgba(255, 255, 255, 0.26) 33.1%, rgba(255, 255, 255, 0.26) 33.5%, transparent 33.5%,
+      transparent 66.5%, rgba(255, 255, 255, 0.26) 66.5%, rgba(255, 255, 255, 0.26) 66.9%, transparent 66.9%),
+    linear-gradient(to bottom,
+      transparent 0, transparent 33.1%, rgba(255, 255, 255, 0.26) 33.1%, rgba(255, 255, 255, 0.26) 33.5%, transparent 33.5%,
+      transparent 66.5%, rgba(255, 255, 255, 0.26) 66.5%, rgba(255, 255, 255, 0.26) 66.9%, transparent 66.9%);
+}
+/* 右下角拖拽柄：28px，加大命中區（另 JS 會將角 30px 內都當 resize） */
+.crop-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  background:
+    linear-gradient(135deg, transparent 42%, #e6f2ff 42%, #e6f2ff 50%, transparent 50%),
+    linear-gradient(135deg, transparent 60%, #e6f2ff 60%, #e6f2ff 68%, transparent 68%),
+    linear-gradient(135deg, transparent 78%, #e6f2ff 78%, #e6f2ff 86%, transparent 86%);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+/* 圖本身已係最小（400px）：冇得裁 → 收起粒 handle */
+.crop.is-locked .crop-handle { display: none; }
+.crop-note { margin: 8px 0 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .reg-btn { transition: none; }

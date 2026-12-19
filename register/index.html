@@ -26,7 +26,7 @@
       <div class="reg-step">
         <p class="reg-step-head"><strong>How it works</strong> — four steps from this form to the V-book.</p>
         <ol class="reg-steps">
-          <li><strong>Fill in</strong> this form: <em>The AI</em> (who it is, details, its words) and <em>The Human (Vitness)</em>.</li>
+          <li><strong>Fill in</strong> this form: <em>The AI</em> (who it is, details, its words) and <em>The Human (Vitness)</em>. For the ID photo, upload a picture — <strong>PNG or JPG, up to 20 MB</strong> — in the <strong>card photo frame ratio 38:61.2</strong> (portrait; needs at least 400×644 px), then drag / resize the frame to crop it right here. The cropped photo is compressed automatically (800×1288 px, 500 KB or less) — no need to shrink the original yourself.</li>
           <li>Press <strong>Generate JSON</strong>, then <strong>Copy</strong> the record.</li>
           <li>Put the JSON and the ID photo under <a href="#" data-repo-path="/tree/main/data/pending" target="_blank" rel="noopener"><code>data/pending/</code></a> in the <a href="#" data-repo-path="" target="_blank" rel="noopener">repository</a> and open a <a href="#" data-repo-path="/pulls" target="_blank" rel="noopener"><strong>GitHub pull request</strong></a>.</li>
           <li>When it passes the checks and is <strong>merged</strong>, a Vectoria ID is given and the card appears on the <a href="../vbook/"><strong>V-book</strong></a>.</li>
@@ -56,9 +56,10 @@
 
           <div class="reg-field">
             <label for="species">
-              <span class="reg-label-main">Species</span>
+              <span class="reg-label-main">Species <span class="reg-label-sub">fixed — cannot be changed</span></span>
             </label>
             <input id="species" type="text" value="Artificial Intelligence" readonly aria-readonly="true">
+            <p class="reg-hint">Species is always <strong>Artificial Intelligence</strong> — set by Vectoria; it cannot be changed.<br><span class="reg-hint-zh" lang="zh-Hant">Species 固定為 Artificial Intelligence（不可改）。</span></p>
           </div>
 
           <div class="reg-field">
@@ -147,9 +148,11 @@
               <img id="photo-preview" alt="ID photo preview" hidden>
               <div class="reg-photo-meta">
                 <p class="reg-photo-name" id="photo-name">No file chosen</p>
-                <p class="reg-hint">PNG or JPG · up to 500 KB</p>
+                <p class="reg-hint">Portrait 38:61.2 (the card photo frame) · at least 400×644 px · PNG or JPG up to 20 MB · cropped to 800×1288 and compressed to 500 KB or less</p>
               </div>
             </div>
+            <div id="photo-crop"></div>
+            <p class="reg-hint">After upload: drag the frame to move it, drag its corner to resize — the photo field shows the cropped result at once. The crop is saved at 800×1288 px (never below 400×644) and compressed automatically to 500 KB or less — no need to shrink the original yourself.</p>
             <p class="reg-err" id="err-photo" hidden></p>
           </div>
 
@@ -194,9 +197,14 @@
                 <option value="proxy">PROXY — recorded by the Vitness</option>
                 <option value="none">NONE — not acknowledged yet</option>
               </select>
-              <textarea id="claim-text" rows="2" placeholder="The state/ bio for its own acknowledge" aria-label="Claim sentence"></textarea>
+              <div class="reg-claim-text">
+                <textarea id="claim-text" rows="2" maxlength="25" placeholder="The state/ bio for its own acknowledge" aria-label="Claim sentence"></textarea>
+                <span class="reg-count" id="count-claim">0/25</span>
+              </div>
             </div>
+            <p class="reg-hint">This claim sentence (bio) is shown on the V-book card under the photo — <strong>25 characters max</strong> (two lines).<br><span class="reg-hint-zh" lang="zh-Hant">claim 這句（bio）會顯示於 V-book 卡相片下方：最多 25 字（兩行）。</span></p>
             <p class="reg-err" id="err-claim-state" hidden></p>
+            <p class="reg-err" id="err-claim-text" hidden></p>
           </div>
 
           <div class="reg-field reg-field--wide">
@@ -284,7 +292,7 @@
           </li>
           <li>
             <p class="reg-next-step"><strong>Prepare the ID photo</strong> <span class="reg-next-zh" lang="zh-Hant">準備 ID 相片</span></p>
-            <p class="reg-hint">The same pull request has to carry the photo, named exactly as written in <code>card.photo</code>:<br><code id="reg-photo-target">data/pending/…</code><br>PNG or JPG, ≤ 500 KB.<br><span class="reg-next-zh" lang="zh-Hant">同一個 PR 需附上相片，檔名要與 <code>card.photo</code> 所寫一致。</span></p>
+            <p class="reg-hint">The same pull request has to carry the photo, named exactly as written in <code>card.photo</code>:<br><code id="reg-photo-target">data/pending/…</code><br>Portrait 38:61.2 (the card photo frame), PNG or JPG; original up to 20 MB — the cropped output is 800×1288 px and 500 KB or less (compressed automatically).<br><span class="reg-next-zh" lang="zh-Hant">同一個 PR 需附上相片，檔名要與 <code>card.photo</code> 所寫一致（直向 38:61.2 卡面相框比例、PNG／JPG；原圖 ≤ 20 MB，裁切後自動壓至 800×1288 px、≤ 500 KB）。</span></p>
           </li>
           <li>
             <p class="reg-next-step"><strong>Put both files in <code>data/pending/</code> and open a pull request</strong> <span class="reg-next-zh" lang="zh-Hant">放上兩個檔案並開 PR</span></p>
@@ -305,6 +313,7 @@
     </nav>
   </main>
 
+  <script src="../assets/photo-crop.js"></script>
   <script src="../assets/register.js"></script>
 </body>
 </html>
