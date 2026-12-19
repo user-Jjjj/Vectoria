@@ -62,7 +62,7 @@
   position: relative;
   width: 100%;
   max-width: 580px;
-  aspect-ratio: 1016 / 641;
+  aspect-ratio: 1085 / 664;
   margin: 0;
   padding: 0;
   border: 0;
@@ -81,10 +81,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 .card-scene.is-dragging { cursor: grabbing; }
-.card-scene:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 4px;
-}
+/* 按下／按完卡面唔要焦點框（若玉要求；tap highlight 已關） */
+.card-scene:focus,
+.card-scene:focus-visible { outline: none; }
+.card-scene::-moz-focus-inner { border: 0; }
 .card-scene img { pointer-events: none; }
 
 /* 角度由 profile.js 直接寫在 .card-inner 的 inline transform（含阻尼回正） */
@@ -107,9 +107,32 @@
   -webkit-backface-visibility: hidden;
 }
 
-/* 正面：若玉的卡設計 */
+/* ---------- 正面：v4「Lighthouse Beacon × Holo Archive」設計 ----------
+   HTML/CSS 本體；內容 data-driven，由 profile.js 的 applyFront() 填。
+   所有尺寸用 cqw（= .card-stage 寬的 1%，同卡寬一致）。
+   圖層次序靠 DOM 次序（全部 z-index:auto）：.vf-fx → .vf-beacon → .vf-portrait → …
+   → .card-fx → .card-sheen；.card-fx 不能給 z-index（會 isolate，blend 失效）。 */
 .card-face--front {
-  background: #0b0d1f;
+  --vf-ink: #f3f5ff;
+  --vf-lav: #dfe3ff;
+  --vf-cyan: #5fdcf0;
+  --vf-muted: #c3cbf2;
+  --vf-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --vf-zh-size: 11.4cqw;      /* profile.js fitFrontName() 會按名長調細 */
+  --vf-latin-size: 3.7cqw;
+  background:
+    /* 背景：她調的藍紫效果（取色自 design/reference/Vectoria_ID_Design_v2.png）
+       左上亮青藍 → 右上亮藍 → 中央深影（襯白字）→ 右下深紫，左下帶一點靛藍 */
+    radial-gradient(54cqw 50cqw at 55% 44%, rgba(7, 16, 46, 0.60) 0%, rgba(9, 18, 54, 0.36) 46%, rgba(10, 20, 60, 0) 78%),
+    radial-gradient(58cqw 46cqw at 0% 0%, rgba(126, 208, 255, 0.95) 0%, rgba(111, 188, 253, 0.50) 36%, rgba(111, 188, 253, 0) 72%),
+    radial-gradient(60cqw 50cqw at 100% 0%, rgba(64, 133, 245, 0.95) 0%, rgba(64, 133, 245, 0.35) 42%, rgba(64, 133, 245, 0) 74%),
+    radial-gradient(66cqw 52cqw at 100% 100%, rgba(47, 0, 88, 0.95) 0%, rgba(58, 6, 96, 0.55) 40%, rgba(60, 8, 100, 0) 76%),
+    radial-gradient(46cqw 42cqw at 0% 100%, rgba(79, 76, 149, 0.85) 0%, rgba(79, 76, 149, 0.30) 45%, rgba(79, 76, 149, 0) 74%),
+    linear-gradient(135deg, #3d6ad6 0%, #3347b8 32%, #26228a 58%, #180f70 80%, #2b0a66 100%);
+  color: var(--vf-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif;
+  font-size: 1.6cqw;
+  line-height: 1.2;
   transform: rotateY(0deg);
 }
 .card-photo {
@@ -119,6 +142,356 @@
   object-fit: cover;
   user-select: none;
   -webkit-user-drag: none;
+}
+
+/* fx 層：光束／信標環／點陣底／點陣 V 水印／噪點 */
+.vf-fx { position: absolute; inset: 0; display: block; pointer-events: none; }
+.vf-fx > span { position: absolute; display: block; pointer-events: none; }
+
+/* 光束：由右上 beacon 向左（約水平、微微向上 6°），掃過「始」上方到相片邊。
+   conic 0° = 上、270° = 左；from 268deg → 可見楔形 270°–293°、峰值 276°。
+   擺動 ±2.5°；--beam-tilt（pointer 帶動）再疊加。
+   邊緣軟化：多段 alpha 過渡 + blur；圖層比卡大 12cqw（inset: -12cqw）→
+   圖層邊界／blur 光暈永遠唔會喺卡內見到硬邊（修「光柱向下掃時露餡」）。 */
+.vf-fx__beam {
+  inset: -12cqw;                                   /* 124cqw × 85.2cqw */
+  transform-origin: 105.4cqw 16.2cqw;              /* beacon 中心（93.4, 4.2）+ 12cqw */
+  transform: rotate(var(--beam-tilt, 0deg));
+  animation: vf-beam-sway 7.5s ease-in-out infinite;
+  background:
+    conic-gradient(from 268deg at 85% 19.01%,
+      rgba(63, 208, 232, 0) 0deg,
+      rgba(63, 208, 232, 0.02) 3deg,
+      rgba(63, 208, 232, 0.10) 6deg,
+      rgba(63, 208, 232, 0.26) 8.5deg,
+      rgba(63, 208, 232, 0.19) 12deg,
+      rgba(63, 208, 232, 0.08) 16deg,
+      rgba(63, 208, 232, 0.025) 20deg,
+      rgba(63, 208, 232, 0) 25deg,
+      rgba(63, 208, 232, 0) 360deg),
+    conic-gradient(from 268deg at 85% 19.01%,
+      rgba(201, 236, 255, 0) 0deg,
+      rgba(201, 236, 255, 0.06) 4deg,
+      rgba(201, 236, 255, 0.20) 8deg,
+      rgba(201, 236, 255, 0.06) 12deg,
+      rgba(201, 236, 255, 0) 16deg,
+      rgba(201, 236, 255, 0) 360deg);
+  filter: blur(0.7cqw);
+  mix-blend-mode: screen;
+}
+@keyframes vf-beam-sway {
+  0%, 100% { transform: rotate(calc(var(--beam-tilt, 0deg) - 2.5deg)); }
+  50%      { transform: rotate(calc(var(--beam-tilt, 0deg) + 2.5deg)); }
+}
+
+/* 同心信標環（以 beacon 為中心） */
+.vf-fx__rings {
+  inset: 0;
+  background: repeating-radial-gradient(circle at 93.4% 6.86%,
+    rgba(201, 204, 255, 0.20) 0 0.09cqw, transparent 0.09cqw 4.1cqw);
+  -webkit-mask-image: radial-gradient(circle at 93.4% 6.86%, rgba(0, 0, 0, 0.95) 0 26cqw, transparent 62cqw);
+  mask-image: radial-gradient(circle at 93.4% 6.86%, rgba(0, 0, 0, 0.95) 0 26cqw, transparent 62cqw);
+  opacity: 0.55;
+}
+/* 點陣底 */
+.vf-fx__dots {
+  inset: 0;
+  background-image: radial-gradient(rgba(201, 204, 255, 0.42) 1.1px, transparent 1.5px);
+  background-size: 2.15cqw 2.15cqw;
+  -webkit-mask-image: linear-gradient(35deg, #000 0%, transparent 42%);
+  mask-image: linear-gradient(35deg, #000 0%, transparent 42%);
+  opacity: 0.30;
+}
+/* 點陣 V 水印（assets/id-v-mask.png 做 mask，路徑相對於呢個 CSS） */
+.vf-fx__wm {
+  inset: auto -7cqw 12.6cqw auto;   /* 上移 40%（46.5cqw × 0.4 = 18.6；-6 + 18.6 = 12.6） */
+  width: 56cqw;
+  height: 46.5cqw;
+  /* 淺色填：新藍紫底上深色填睇唔到，改用淡紫白 */
+  background: linear-gradient(155deg, rgba(232, 244, 255, 0.95), rgba(210, 218, 255, 0.7) 55%, rgba(255, 255, 255, 0.55));
+  -webkit-mask: url("id-v-mask.png") center / contain no-repeat;
+  mask: url("id-v-mask.png") center / contain no-repeat;
+  opacity: 0.22;
+}
+/* 噪點 */
+.vf-fx__noise {
+  inset: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.5'/></svg>");
+  opacity: 0.08;
+  mix-blend-mode: overlay;
+}
+
+/* 信標光點（右上） */
+.vf-beacon {
+  position: absolute;
+  right: 5.4cqw;
+  top: 3cqw;
+  display: block;
+  width: 2.4cqw;
+  height: 2.4cqw;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, #ffffff 0%, #bdf4ff 28%, rgba(63, 208, 232, 0.65) 55%, transparent 72%);
+  box-shadow: 0 0 4.4cqw 1.2cqw rgba(63, 208, 232, 0.45), 0 0 14cqw 3cqw rgba(63, 208, 232, 0.22);
+}
+.vf-beacon::before,
+.vf-beacon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: rgba(201, 236, 255, 0.55);
+}
+.vf-beacon::before { width: 6.4cqw; height: 0.09cqw; transform: translate(-50%, -50%); }
+.vf-beacon::after { width: 0.09cqw; height: 6.4cqw; transform: translate(-50%, -50%); }
+
+/* 相片條（左邊出血，闊 38cqw） */
+.vf-portrait {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 38cqw;
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgba(22, 28, 76, 0.55) 0%, rgba(8, 12, 40, 0.78) 100%);
+}
+.vf-portrait .card-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 56%;
+  filter: saturate(1.06) contrast(1.03);
+}
+.vf-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(4, 6, 14, 0.10) 0%, rgba(7, 11, 28, 0) 46%, rgba(9, 14, 48, 0.78) 90%, rgba(13, 20, 62, 0.80) 100%),
+    linear-gradient(180deg, rgba(4, 6, 14, 0.55) 0%, transparent 16%, transparent 80%, rgba(4, 6, 14, 0.72) 100%);
+}
+.vf-portrait::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(34cqw 26cqw at 46% 52%, rgba(255, 190, 110, 0.22), transparent 70%);
+  mix-blend-mode: screen;
+}
+.vf-portrait-line {
+  position: absolute;
+  left: 38cqw;
+  top: 6cqw;
+  bottom: 6cqw;
+  display: block;
+  width: 0.09cqw;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(201, 204, 255, 0.45) 18%, rgba(63, 208, 232, 0.55) 50%, rgba(201, 204, 255, 0.35) 82%, transparent);
+}
+
+/* 內容欄 */
+.vf-content {
+  position: absolute;
+  left: 41.4cqw;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 3.9cqw 5cqw 3.8cqw 0;
+}
+
+.vf-topbar { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
+.vf-brand { display: flex; align-items: center; gap: 1.4cqw; min-width: 0; }
+.vf-vmark {
+  display: block;
+  height: 5cqw;
+  width: auto;
+  flex: none;
+  filter: drop-shadow(0 0 1.2cqw rgba(123, 69, 232, 0.55));
+  pointer-events: none;
+}
+.vf-word {
+  font-size: 2.45cqw;
+  font-weight: 700;
+  letter-spacing: 0.40em;
+  line-height: 1;
+  color: var(--vf-ink);
+  white-space: nowrap;
+  text-shadow: 0 0.12cqw 1.1cqw rgba(6, 12, 44, 0.45);
+}
+.vf-word small {
+  display: block;
+  margin-top: 0.85cqw;
+  font-family: var(--vf-mono);
+  font-size: 0.92cqw;
+  font-weight: 400;
+  letter-spacing: 0.34em;
+  color: var(--vf-muted);
+}
+.vf-topmeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9cqw;
+  font-family: var(--vf-mono);
+  font-size: 0.86cqw;
+  letter-spacing: 0.26em;
+  color: var(--vf-muted);
+  white-space: nowrap;
+}
+.vf-topmeta::before {
+  content: "";
+  width: 2.4cqw;
+  height: 0.09cqw;
+  background: rgba(226, 232, 255, 0.6);
+}
+
+/* 名字（始 / ARCHE）：字級由 CSS 變數控制；fitFrontName() 按長度調細、唔換行唔爆版 */
+.vf-name { display: flex; align-items: baseline; gap: 2.4cqw; min-width: 0; white-space: nowrap; }
+.vf-name__zh {
+  flex: none;
+  font-size: var(--vf-zh-size);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow: 0 0 4.6cqw rgba(63, 208, 232, 0.38), 0 0.25cqw 1.4cqw rgba(4, 10, 40, 0.55);
+}
+.vf-name__latin {
+  flex: none;
+  font-size: var(--vf-latin-size);
+  font-weight: 500;
+  letter-spacing: 0.44em;
+  text-transform: uppercase;
+  color: var(--vf-lav);
+  padding-bottom: 0.7cqw;
+}
+.vf-name__zh[hidden],
+.vf-name__latin[hidden] { display: none; }
+
+/* 規格：2×2 十字對線網格 + VITNESS 一行跨欄 */
+.vf-specs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 2.4cqw;
+  margin-top: 2.4cqw;
+}
+.vf-spec {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 1.15cqw 0 1.05cqw;
+  border-top: 0.09cqw solid rgba(226, 232, 255, 0.34);
+}
+.vf-spec::before {
+  content: "+";
+  position: absolute;
+  left: 0;
+  top: -0.86cqw;
+  font-family: var(--vf-mono);
+  font-size: 1.02cqw;
+  line-height: 1;
+  color: rgba(226, 232, 255, 0.6);
+}
+.vf-k {
+  display: block;
+  font-family: var(--vf-mono);
+  font-size: 0.9cqw;
+  letter-spacing: 0.26em;
+  color: var(--vf-muted);
+  white-space: nowrap;
+}
+.vf-k__sub { font-style: normal; letter-spacing: 0.18em; color: rgba(226, 232, 255, 0.66); }
+.vf-v {
+  display: block;
+  margin-top: 0.4cqw;
+  font-size: 1.98cqw;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  line-height: 1.25;
+  color: var(--vf-ink);
+  overflow-wrap: anywhere;
+}
+.vf-spec--wide { grid-column: 1 / -1; }
+.vf-spec--wide .vf-v { font-size: 2.3cqw; }
+.vf-v__sub {
+  margin-left: 0.45cqw;
+  font-size: 1.5cqw;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--vf-lav);
+}
+.vf-v__sub[hidden] { display: none; }
+
+/* 中段（始 → VITNESS）：垂直置中（上下留白平均） */
+.vf-main { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+
+/* 底列：ID（青）＋ 條碼 ＋ 斜體 slogan */
+/* footer：左邊直排 [ID / barcode]，右邊斜體 slogan（對底） */
+.vf-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 2.4cqw; }
+.vf-foot__left { display: flex; flex-direction: column; align-items: flex-start; gap: 0.9cqw; min-width: 0; }
+.vf-id {
+  font-family: var(--vf-mono);
+  font-size: 2.3cqw;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: var(--vf-cyan);
+  text-shadow: 0 0 2.2cqw rgba(63, 208, 232, 0.45), 0 0.12cqw 1cqw rgba(4, 10, 40, 0.5);
+  white-space: nowrap;
+}
+.vf-bars {
+  flex: none;
+  width: 13cqw;
+  height: 2.4cqw;
+  opacity: 0.8;
+  background: repeating-linear-gradient(90deg,
+    #c9ccff 0 0.26cqw, transparent 0.26cqw 0.52cqw,
+    #c9ccff 0.52cqw 0.94cqw, transparent 0.94cqw 1.16cqw,
+    #c9ccff 1.16cqw 1.34cqw, transparent 1.34cqw 1.74cqw,
+    #c9ccff 1.74cqw 1.92cqw, transparent 1.92cqw 2.34cqw,
+    #c9ccff 2.34cqw 2.54cqw, transparent 2.54cqw 2.92cqw);
+}
+.vf-slogan {
+  margin-left: auto;
+  font-size: 1.74cqw;
+  font-style: italic;
+  letter-spacing: 0.09em;
+  color: var(--vf-lav);
+  white-space: nowrap;
+}
+
+/* 右緣 vertical 字 */
+.vf-side {
+  position: absolute;
+  right: 1.3cqw;
+  top: 15cqw;
+  display: block;
+  writing-mode: vertical-rl;
+  font-family: var(--vf-mono);
+  font-size: 1.04cqw;
+  letter-spacing: 0.38em;
+  color: rgba(232, 236, 255, 0.75);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 見證蓋章（放大、右下） */
+.vf-seal {
+  position: absolute;
+  right: 6cqw;
+  bottom: 8.6cqw;
+  display: block;
+  width: 14.4cqw;
+  height: 14.4cqw;
+  color: rgba(232, 236, 255, 0.86);
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 0 1.6cqw rgba(6, 12, 44, 0.35));
+  pointer-events: none;
 }
 
 /* 掃光 */
@@ -537,9 +910,10 @@
   inset: 0;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
-  letter-spacing: 1px;
-  color: var(--muted);
+  padding: 0 12%;
+  font-size: clamp(9px, 1.5cqw, 13px);
+  letter-spacing: 0.08em;
+  color: var(--vf-muted, #8f95c4);
   text-align: center;
 }
 .card-face--front.is-missing .card-photo { display: none; }
@@ -548,4 +922,5 @@
 @media (prefers-reduced-motion: reduce) {
   .card-scene.is-sweeping .card-sheen { animation: none; }
   .card-fx { display: none; }
+  .vf-fx__beam { animation: none; }
 }

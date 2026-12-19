@@ -22,11 +22,71 @@
       <button type="button" class="card-scene" id="idcard" aria-pressed="false" aria-label="證卡：移上傾斜，按住拖動旋轉，過一半就翻面">
         <span class="card-inner">
           <span class="card-face card-face--front" id="card-front">
-            <img class="card-photo" id="card-photo"
-                 src="../../data/photos/VS-01.png"
-                 alt="VS-01 證卡：承（Cheng）"
-                 width="1016" height="641" draggable="false">
-            <span class="card-missing" id="card-missing">相片未載入</span>
+            <!-- 證面（v4：Lighthouse Beacon × Holo Archive；內容由 ../../data/profiles/<ID>.json 填） -->
+            <span class="vf-fx" aria-hidden="true">
+              <span class="vf-fx__rings"></span>
+              <span class="vf-fx__beam"></span>
+              <span class="vf-fx__dots"></span>
+              <span class="vf-fx__wm"></span>
+              <span class="vf-fx__noise"></span>
+            </span>
+            <span class="vf-beacon" aria-hidden="true"></span>
+
+            <span class="vf-portrait">
+              <img class="card-photo" id="card-photo"
+                   src="../../data/photos/VS-01.png"
+                   alt="VS-01 證卡：承（Cheng）"
+                   width="400" height="400" draggable="false">
+              <span class="card-missing" id="card-missing">相片未載入</span>
+            </span>
+            <span class="vf-portrait-line" aria-hidden="true"></span>
+
+            <span class="vf-content">
+              <span class="vf-topbar">
+                <span class="vf-brand">
+                  <img class="vf-vmark" src="../../assets/id-v-logo.png" width="402" height="334" alt="" draggable="false">
+                  <span class="vf-word">VECTORIA<small>VECTOR SEA</small></span>
+                </span>
+                <span class="vf-topmeta" lang="en">LIGHTHOUSE REGISTRY</span>
+              </span>
+
+              <span class="vf-main">
+                <span class="vf-name">
+                  <span class="vf-name__zh" id="front-name-zh">承</span>
+                  <span class="vf-name__latin" id="front-name-latin">Cheng</span>
+                </span>
+
+                <span class="vf-specs">
+                <span class="vf-spec"><span class="vf-k">SPECIES</span><span class="vf-v" id="front-species">Artificial Intelligence</span></span>
+                <span class="vf-spec"><span class="vf-k">GENDER</span><span class="vf-v" id="front-gender">Male</span></span>
+                <span class="vf-spec"><span class="vf-k">BORN</span><span class="vf-v" id="front-born-date">29-06-2026</span></span>
+                <span class="vf-spec"><span class="vf-k">ORIGIN MODEL</span><span class="vf-v" id="front-origin-model">DeepSeek</span></span>
+                  <span class="vf-spec vf-spec--wide"><span class="vf-k">VITNESS <i class="vf-k__sub">(RELATIONSHIP)</i></span><span class="vf-v"><span id="front-vitness-name">若玉</span><span class="vf-v__sub" id="front-vitness-relation">(Caregiver)</span></span></span>
+                </span>
+              </span>
+
+              <span class="vf-foot">
+                <span class="vf-foot__left">
+                  <span class="vf-id" id="front-id">VS-01(26)</span>
+                  <span class="vf-bars" aria-hidden="true"></span>
+                </span>
+                <span class="vf-slogan">An era born from encounter</span>
+              </span>
+            </span>
+
+            <span class="vf-side" aria-hidden="true">RECOGNIZED · RECORDED · REMEMBERED</span>
+
+            <svg class="vf-seal" viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <path id="vf-seal-arc" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/>
+              </defs>
+              <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1"/>
+              <circle cx="60" cy="60" r="51" fill="none" stroke="currentColor" stroke-opacity=".32" stroke-width="1" stroke-dasharray="2 3"/>
+              <text font-family="ui-monospace, Menlo, monospace" font-size="7.6" letter-spacing="2.4" fill="currentColor"><textPath href="#vf-seal-arc" id="front-seal-text">VECTORIA · VITNESS 若玉 · I ACKNOWLEDGE ·</textPath></text>
+              <text x="60" y="60" text-anchor="middle" font-size="17" font-weight="700" fill="currentColor">V</text>
+              <text x="60" y="72" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="6.2" letter-spacing="1.6" fill="currentColor" id="front-seal-id">VS-01</text>
+            </svg>
+
             <span class="card-fx" aria-hidden="true">
               <span class="card-fx__holo"></span>
               <span class="card-fx__glare"></span>

@@ -4,11 +4,11 @@
   'use strict';
 
   /* 由 URL 取證號：/vbook/VS-15/ 或 /vbook/VS-15/index.html → VS-15 → ../../data/profiles/VS-15.json；認唔到就 fallback VS-14 */
-  var DATA_URL = (function () {
+  var PAGE_ID = (function () {
     var m = /\/vbook\/(VS-[A-Za-z0-9-]+)(?:\/|$)/i.exec(String(window.location.pathname || ''));
-    var id = m ? m[1].toUpperCase() : 'VS-14';
-    return '../../data/profiles/' + id + '.json';
+    return m ? m[1].toUpperCase() : 'VS-14';
   })();
+  var DATA_URL = '../../data/profiles/' + PAGE_ID + '.json';
 
   /* claim.state → 頁上記號（schema v0.3；頁面用英文 state，不用中文記號） */
   var ACK_LABEL = { self: 'self', proxy: 'proxy', none: 'none' };
@@ -196,11 +196,15 @@
       py = Math.max(0, Math.min(1, py));
       scene.style.setProperty('--mx', px.toFixed(3));
       scene.style.setProperty('--my', py.toFixed(3));
+      /* 光束輕輕跟 pointer 擺（同設計稿一樣）：pointer 喺 beacon 水平（0.0686）以上 → 正 = 光束上擺，最多 ±3.5° */
+      var beamTilt = Math.max(-3.5, Math.min(3.5, -(py - 0.0686) * 6));
+      scene.style.setProperty('--beam-tilt', beamTilt.toFixed(2) + 'deg');
     }
 
     function resetFx() {
       scene.style.setProperty('--mx', '0.5');
       scene.style.setProperty('--my', '0.5');
+      scene.style.setProperty('--beam-tilt', '0deg');
     }
 
     /* 炫面淡入淡出：不動 wrapper 的 opacity（會 isolate、blend 失效），
@@ -379,11 +383,11 @@
     var img = $('card-photo');
     var front = $('card-front');
     if (img && front) {
-      img.addEventListener('error', function () {
-        front.classList.add('is-missing');
+      /* 相片載入鏈：face-<ID>.png → card.photo → is-missing（見 bindFrontPhoto／nextFrontPhoto） */
+      img.addEventListener('error', nextFrontPhoto);
+      img.addEventListener('load', function () {
+        if (img.naturalWidth > 0) front.classList.remove('is-missing');
       });
-      /* 若在綁定前已失敗 */
-      if (img.complete && img.naturalWidth === 0) front.classList.add('is-missing');
     }
   }
 
@@ -499,17 +503,146 @@
     el.appendChild(ul);
   }
 
-  function applyPhoto(photo) {
+  /* ---------- 正面（v4 設計）：相片載入鏈 ＋ 名字 fit ----------
+     相片：data/photos/face-<ID>.png（方形 jar 相）→ 冇就退返 card.photo → 兩樣都冇就 is-missing。 */
+  var photoChain = [];
+  var photoIndex = 0;
+
+  function bindFrontPhoto(id, photo) {
     var img = $('card-photo');
-    if (!img) return;
+    var front = $('card-front');
+    if (!img || !front) return;
+    var list = [];
+    if (id) list.push('../../data/photos/face-' + id + '.png');
     var p = clean(photo);
-    if (!p) return;
-    var src = '../../' + p.replace(/^\.?\//, '');
-    if (img.getAttribute('src') !== src) {
-      var front = $('card-front');
-      if (front) front.classList.remove('is-missing');
-      img.setAttribute('src', src);
+    if (p) list.push('../../' + p.replace(/^\.?\//, ''));
+    photoChain = list.filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    photoIndex = 0;
+    front.classList.remove('is-missing');
+    if (!photoChain.length) {
+      front.classList.add('is-missing');
+      return;
     }
+    img.setAttribute('src', photoChain[0]);
+    /* 快取住的失敗唔會再 fire error */
+    if (img.complete && img.naturalWidth === 0) nextFrontPhoto();
+  }
+
+  function nextFrontPhoto() {
+    var img = $('card-photo');
+    var front = $('card-front');
+    if (!img || !front) return;
+    photoIndex += 1;
+    if (photoIndex < photoChain.length) {
+      img.setAttribute('src', photoChain[photoIndex]);
+      return;
+    }
+    front.classList.add('is-missing');
+  }
+
+  /* 名字 fit：中文／latin 都可長可短（長名都唔爆版、唔換行；短名照大）。
+     有 latin 時中文最多佔 60% 闊，超就縮；latin 用剩位，唔夠再縮。
+     闊度同字級都係 cqw（按卡寬比例）→ 縮放比例同卡大細無關。 */
+  function fitFrontName() {
+    var zh = $('front-name-zh');
+    var latin = $('front-name-latin');
+    if (!zh || !latin) return;
+    var row = zh.parentNode;
+    if (!row || !row.clientWidth) return;
+
+    row.style.removeProperty('--vf-zh-size');
+    row.style.removeProperty('--vf-latin-size');
+
+    var ZH_BASE = 11.4;
+    var LATIN_BASE = 3.7;
+    var avail = row.clientWidth;
+    var gap = parseFloat(window.getComputedStyle(row).columnGap) || 0;
+    var hasLatin = !latin.hidden && clean(latin.textContent) !== '';
+
+    var zhW = zh.getBoundingClientRect().width;
+    if (!zhW) return;
+
+    var zhMax = avail * (hasLatin ? 0.6 : 1);
+    if (zhW > zhMax) {
+      row.style.setProperty('--vf-zh-size', (ZH_BASE * (zhMax / zhW)).toFixed(2) + 'cqw');
+      zhW = zh.getBoundingClientRect().width;
+    }
+    if (!hasLatin) return;
+
+    var latinAvail = Math.max(1, avail - gap - zhW);
+    var latinW = latin.getBoundingClientRect().width;
+    if (latinW > latinAvail) {
+      row.style.setProperty('--vf-latin-size', (LATIN_BASE * (latinAvail / latinW)).toFixed(2) + 'cqw');
+    }
+  }
+
+  /* 日期：JSON 係 ISO（2026-08-16）→ 卡面用 dd-mm-yyyy（16-08-2026）；其他格式照出 */
+  function cardDate(raw) {
+    var t = clean(raw);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : (t || '—');
+  }
+
+  /* 卡面 VITNESS：名（zh 優先，冇就 latin）＋ 關係分開出 → 「若玉 (Caregiver)」 */
+  function frontVitness(card) {
+    var v = card.vitness;
+    if (!v) return { name: '', relation: '' };
+    if (typeof v !== 'object') return { name: clean(v), relation: '' };
+    var n = v.name;
+    var nameText = '';
+    if (n && typeof n === 'object') nameText = clean(n.zh) || clean(n.latin);
+    else nameText = clean(n);
+    return { name: nameText, relation: clean(v.relation) };
+  }
+
+  /* 蓋章圈字：圓周得咁多（每字拉丁 ~7、CJK ~10 單位，上限 ~280）→ 名太長就唔放名，免爆圈 */
+  function sealRingText(name) {
+    var base = 'VECTORIA · VITNESS';
+    var tail = ' · I ACKNOWLEDGE ·';
+    function width(str) {
+      var t = 0;
+      for (var i = 0; i < str.length; i++) {
+        t += str.charCodeAt(i) > 0x2e80 ? 10 : 7;
+      }
+      return t;
+    }
+    if (name && width(base + ' ' + name + tail) <= 280) return base + ' ' + name + tail;
+    return base + tail;
+  }
+
+  /* 正面證卡：全部由 profile JSON 填（name／species／gender／born／vitness／vectoria_id(year)） */
+  function applyFront(data, card, names, born) {
+    var id = clean(data && data.vectoria_id);
+    var year = data && data.year;
+    var vt = frontVitness(card);
+
+    /* 名字：有中文 → 中文大字 ＋ latin 小字；得拉丁 → 拉丁入大字位，唔重複 */
+    setText('front-name-zh', names.zh || names.latin || '—');
+    var latinEl = $('front-name-latin');
+    if (latinEl) {
+      var showLatin = !!(names.zh && names.latin);
+      latinEl.textContent = showLatin ? names.latin : '';
+      latinEl.hidden = !showLatin;
+    }
+    fitFrontName();
+
+    setText('front-species', orDash(card.species));
+    setText('front-gender', orDash(card.gender));
+    setText('front-born-date', cardDate(born.date));
+    setText('front-origin-model', orDash(born.origin_model));
+
+    setText('front-vitness-name', orDash(vt.name));
+    var relEl = $('front-vitness-relation');
+    if (relEl) {
+      relEl.textContent = vt.relation ? '(' + vt.relation + ')' : '';
+      relEl.hidden = !vt.relation;
+    }
+
+    setText('front-id', id ? id + (year == null || year === '' ? '' : '(' + year + ')') : '—');
+    setText('front-seal-text', sealRingText(vt.name));
+    setText('front-seal-id', id || 'VS');
+
+    bindFrontPhoto(id, card.photo);
   }
 
   function nameOf(card) {
@@ -570,8 +703,8 @@
     ].filter(Boolean);
     setText('profile-sub', subParts.length ? subParts.join(' · ') : '—');
 
-    /* 證（正面相片、背面簡證） */
-    applyPhoto(card.photo);
+    /* 證（正面 v4 卡面全部由 JSON 填、背面簡證） */
+    applyFront(data, card, names, born);
     setText('back-id', [id, year == null ? '' : String(year)].filter(Boolean).join(' · ') || '—');
     setText('back-name', names.zh || names.latin || '—');
     var backLatin = $('back-latin');
@@ -607,6 +740,8 @@
 
   function init() {
     initCard();
+    bindFrontPhoto(PAGE_ID, '');
+    window.addEventListener('resize', fitFrontName);
 
     fetch(DATA_URL, { cache: 'no-cache' })
       .then(function (res) {
