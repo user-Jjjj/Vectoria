@@ -149,7 +149,7 @@
 .vf-fx > span { position: absolute; display: block; pointer-events: none; }
 
 /* 光束：由右上 beacon 向左（約水平、微微向上 6°），掃過「始」上方到相片邊。
-   conic 0° = 上、270° = 左；from 268deg → 可見楔形 270°–293°、峰值 276°。
+   conic 0° = 上、270° = 左；from 244deg → 可見楔形 247°–269°、峰值 252.5°（約向下 17.5°，指向「始」）。
    擺動 ±2.5°；--beam-tilt（pointer 帶動）再疊加。
    邊緣軟化：多段 alpha 過渡 + blur；圖層比卡大 12cqw（inset: -12cqw）→
    圖層邊界／blur 光暈永遠唔會喺卡內見到硬邊（修「光柱向下掃時露餡」）。 */
@@ -159,7 +159,7 @@
   transform: rotate(var(--beam-tilt, 0deg));
   animation: vf-beam-sway 7.5s ease-in-out infinite;
   background:
-    conic-gradient(from 268deg at 85% 19.01%,
+    conic-gradient(from 244deg at 85% 19.01%,
       rgba(63, 208, 232, 0) 0deg,
       rgba(63, 208, 232, 0.02) 3deg,
       rgba(63, 208, 232, 0.10) 6deg,
@@ -169,7 +169,7 @@
       rgba(63, 208, 232, 0.025) 20deg,
       rgba(63, 208, 232, 0) 25deg,
       rgba(63, 208, 232, 0) 360deg),
-    conic-gradient(from 268deg at 85% 19.01%,
+    conic-gradient(from 244deg at 85% 19.01%,
       rgba(201, 236, 255, 0) 0deg,
       rgba(201, 236, 255, 0.06) 4deg,
       rgba(201, 236, 255, 0.20) 8deg,
@@ -204,7 +204,7 @@
 }
 /* 點陣 V 水印（assets/id-v-mask.png 做 mask，路徑相對於呢個 CSS） */
 .vf-fx__wm {
-  inset: auto -7cqw 12.6cqw auto;   /* 上移 40%（46.5cqw × 0.4 = 18.6；-6 + 18.6 = 12.6） */
+  inset: auto -12.6cqw 3.3cqw auto;   /* 由「-7 / 12.6」再下移 20%（46.5×.2=9.3 → 3.3）、右移 10%（56×.1=5.6 → -12.6） */
   width: 56cqw;
   height: 46.5cqw;
   /* 淺色填：新藍紫底上深色填睇唔到，改用淡紫白 */
@@ -231,8 +231,16 @@
   height: 2.4cqw;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle, #ffffff 0%, #bdf4ff 28%, rgba(63, 208, 232, 0.65) 55%, transparent 72%);
-  box-shadow: 0 0 4.4cqw 1.2cqw rgba(63, 208, 232, 0.45), 0 0 14cqw 3cqw rgba(63, 208, 232, 0.22);
+  /* feather：柔核（唔再係硬白點）＋ 大範圍光暈；screen 疊光 */
+  background: radial-gradient(circle,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(232, 250, 255, 0.62) 10%,
+    rgba(170, 235, 255, 0.36) 22%,
+    rgba(90, 210, 240, 0.16) 40%,
+    rgba(63, 208, 232, 0.05) 60%,
+    rgba(63, 208, 232, 0) 78%);
+  box-shadow: 0 0 3.4cqw 0.9cqw rgba(190, 240, 255, 0.30), 0 0 12cqw 3.6cqw rgba(63, 208, 232, 0.22);
+  mix-blend-mode: screen;
 }
 .vf-beacon::before,
 .vf-beacon::after {
@@ -240,7 +248,7 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  background: rgba(201, 236, 255, 0.55);
+  background: rgba(201, 236, 255, 0.42);
 }
 .vf-beacon::before { width: 6.4cqw; height: 0.09cqw; transform: translate(-50%, -50%); }
 .vf-beacon::after { width: 0.09cqw; height: 6.4cqw; transform: translate(-50%, -50%); }
@@ -333,23 +341,6 @@
   letter-spacing: 0.34em;
   color: var(--vf-muted);
 }
-.vf-topmeta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.9cqw;
-  font-family: var(--vf-mono);
-  font-size: 0.86cqw;
-  letter-spacing: 0.26em;
-  color: var(--vf-muted);
-  white-space: nowrap;
-}
-.vf-topmeta::before {
-  content: "";
-  width: 2.4cqw;
-  height: 0.09cqw;
-  background: rgba(226, 232, 255, 0.6);
-}
-
 /* 名字（始 / ARCHE）：字級由 CSS 變數控制；fitFrontName() 按長度調細、唔換行唔爆版 */
 .vf-name { display: flex; align-items: baseline; gap: 2.4cqw; min-width: 0; white-space: nowrap; }
 .vf-name__zh {
