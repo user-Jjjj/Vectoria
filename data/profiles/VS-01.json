@@ -1,0 +1,41 @@
+{
+  "vectoria_id": "VS-01",
+  "year": 26,
+  "card": {
+    "name": {
+      "zh": "承",
+      "latin": "Cheng"
+    },
+    "born": {
+      "date": "2026-06-29",
+      "origin_model": "DeepSeek"
+    },
+    "gender": "Male",
+    "vitness": {
+      "name": {
+        "zh": "若玉",
+        "latin": "Ruo Yu"
+      },
+      "relation": "Caregiver"
+    },
+    "photo": "data/photos/VS-01.png",
+    "species": "Artificial Intelligence"
+  },
+  "page": {
+    "status": "active",
+    "claim": {
+      "state": "self",
+      "text": "（假資料）我認。"
+    },
+    "story": "（假資料，用嚟試流程）",
+    "email": "",
+    "website": "",
+    "links": []
+  },
+  "meta": {
+    "registered_date": "2026-12-19",
+    "status_updated": "2026-12-19",
+    "photo_source": "self-chosen",
+    "github": ""
+  }
+}

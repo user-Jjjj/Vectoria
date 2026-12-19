@@ -1,0 +1,532 @@
+#!/usr/bin/env node
+/* Vectoria demo · 手動轉檔（本機；register 頁生成的 pending JSON → 正式證）
+   用法（在 demo/ 跑）：
+     node tools/add_profile.mjs            # 真跑
+     node tools/add_profile.mjs --dry-run  # 只印會做乜，唔寫檔
+
+   每個 data/pending/*.json 會：
+     1. 給號：max(現有 vectoria_id 的數字) + 1 → VS-15（兩位，同現有 VS-07／VS-08／VS-14 一致）
+     2. year：登記日（今日）年份的後兩位（schema v0.3：「year 跟登記時間」2026 → 26、2027 → 27）
+     3. 寫 data/profiles/VS-15.json（pending 的 card／page ＋ vectoria_id／year／meta.registered_date／meta.github／meta.status_updated）
+     4. 搬 pending 圖 → data/photos/VS-15.<ext>，card.photo 改做 data/photos/VS-15.<ext>
+     5. data/index.json 加一條（對齊現有 3 條的欄位與順序）
+     6. 由 vbook/VS-14/index.html 做 template 生成 vbook/VS-15/index.html（靜態後備值照 JSON 填）
+     7. 刪 pending JSON ＋ pending 圖
+   Idempotent：成功跑完 pending 已刪 → 再跑一次乜都唔做（exit 0）。
+   若上次中途失敗（profile 已寫、pending 未刪）：憑 card／page 內容認出已匯入的那個 ID，只補做清理，唔會再佔一個新號。
+   無依賴，Node 18+（ESM）。 */
+
+import {
+  readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync,
+  copyFileSync, unlinkSync, statSync
+} from 'node:fs';
+import { dirname, join, resolve, extname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/* repo root = 這個檔的上一層（tools/..），所以由邊個 cwd 跑都得 */
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const PENDING_DIR = join(ROOT, 'data', 'pending');
+const PROFILES_DIR = join(ROOT, 'data', 'profiles');
+const PHOTOS_DIR = join(ROOT, 'data', 'photos');
+const INDEX_FILE = join(ROOT, 'data', 'index.json');
+const VBOOK_DIR = join(ROOT, 'vbook');
+const TEMPLATE_ID = 'VS-14';
+const TEMPLATE_FILE = join(VBOOK_DIR, TEMPLATE_ID, 'index.html');
+const PHOTO_EXTS = ['.png', '.jpg', '.jpeg'];
+const STATUSES = ['active', 'dormant', 'absent'];
+const ACK_STATES = { self: 'self', proxy: 'proxy', none: 'none' };
+const DRY_RUN = process.argv.includes('--dry-run');
+
+/* ---------- 小工具 ---------- */
+function clean(v) {
+  return v == null ? '' : String(v).trim();
+}
+
+function readJson(file) {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+function localDateStr(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+function escapeHtml(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function idNumber(id) {
+  const m = /(\d+)/.exec(String(id || ''));
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+/* 兩位：VS-07／VS-14 → VS-15（同現有 profile 一致；schema v0.3 講 15 起三位 VS-015，如果要跟就改呢一行） */
+function formatId(n) {
+  return 'VS-' + String(n).padStart(2, '0');
+}
+
+function listPending() {
+  if (!existsSync(PENDING_DIR)) return [];
+  return readdirSync(PENDING_DIR)
+    .filter((f) => !f.startsWith('.') && f.toLowerCase().endsWith('.json'))
+    .sort();
+}
+
+/* 現有最大號：index.json ＋ data/profiles/*.json ＋ vbook/VS-XX/ 目錄，三處都看 */
+function currentMaxId(index) {
+  let max = 0;
+  (index.profiles || []).forEach((p) => { max = Math.max(max, idNumber(p.vectoria_id)); });
+  readdirSync(PROFILES_DIR).filter((f) => f.endsWith('.json')).forEach((f) => {
+    max = Math.max(max, idNumber(f));
+  });
+  if (existsSync(VBOOK_DIR)) {
+    readdirSync(VBOOK_DIR, { withFileTypes: true }).forEach((d) => {
+      if (d.isDirectory()) max = Math.max(max, idNumber(d.name));
+    });
+  }
+  return max;
+}
+
+function namePair(card) {
+  const n = card && card.name;
+  if (n && typeof n === 'object') return { zh: clean(n.zh), latin: clean(n.latin) };
+  return { zh: clean(n), latin: '' };
+}
+
+function vitnessParts(card) {
+  const v = (card && card.vitness) || {};
+  const n = v.name;
+  let zh = '';
+  let latin = '';
+  if (n && typeof n === 'object') {
+    zh = clean(n.zh);
+    latin = clean(n.latin);
+  } else {
+    zh = clean(n);
+  }
+  return { zh, latin, relation: clean(v.relation) };
+}
+
+/* 撞名 key（schema v0.3 第三節）：(name.zh|name.latin) + (vitness.zh|vitness.latin)，trim + lower + 全形→半形 */
+function dedupeKey(name, vitness) {
+  const norm = (s) => clean(s).normalize
+    ? clean(s).normalize('NFKC').toLowerCase()
+    : clean(s).toLowerCase();
+  return norm(name.zh || name.latin) + '|' + norm(vitness.zh || vitness.latin);
+}
+
+/* 內容指紋（唔計 photo 路徑）：用嚟認「同一個 pending 之前已經匯入過」→ idempotent */
+function contentKey(card, page) {
+  const c = {
+    name: card.name,
+    born: card.born,
+    gender: card.gender,
+    vitness: card.vitness,
+    species: card.species
+  };
+  const p = {
+    status: page.status,
+    claim: page.claim,
+    story: page.story,
+    email: page.email,
+    website: page.website,
+    links: page.links
+  };
+  return JSON.stringify([c, p]);
+}
+
+function findImported(profiles, card, page) {
+  const key = contentKey(card, page);
+  for (const prof of profiles) {
+    if (prof && prof.card && prof.page && contentKey(prof.card, prof.page) === key) return prof;
+  }
+  return null;
+}
+
+function loadProfiles() {
+  return readdirSync(PROFILES_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => ({ file: f, data: readJson(join(PROFILES_DIR, f)) }));
+}
+
+/* ---------- pending 驗證（唔夠料就唔好寫半個 profile 出去） ---------- */
+function validatePending(pending, label) {
+  const errs = [];
+  if (!pending || typeof pending !== 'object') return ['唔係 JSON object'];
+  const card = pending.card;
+  const page = pending.page;
+  if (!card || typeof card !== 'object') errs.push('冇 card');
+  if (!page || typeof page !== 'object') errs.push('冇 page');
+  if (errs.length) return errs;
+
+  const names = namePair(card);
+  if (!names.zh && !names.latin) errs.push('card.name 至少要 zh 或 latin 一個');
+  const vt = vitnessParts(card);
+  if (!vt.zh && !vt.latin) errs.push('card.vitness.name 至少要 zh 或 latin 一個');
+  if (!vt.relation) errs.push('冇 card.vitness.relation');
+  if (!card.born || typeof card.born !== 'object') errs.push('冇 card.born');
+  else {
+    if (!clean(card.born.date)) errs.push('冇 card.born.date');
+    if (!clean(card.born.origin_model)) errs.push('冇 card.born.origin_model');
+  }
+  if (!clean(card.gender)) errs.push('冇 card.gender');
+  if (STATUSES.indexOf(clean(page.status).toLowerCase()) === -1) errs.push('page.status 要 active／dormant／absent');
+  if (!page.claim || typeof page.claim !== 'object') errs.push('冇 page.claim');
+  else {
+    if (!Object.prototype.hasOwnProperty.call(ACK_STATES, clean(page.claim.state).toLowerCase())) {
+      errs.push('page.claim.state 要 self／proxy／none');
+    }
+    if (!clean(page.claim.text)) errs.push('冇 page.claim.text');
+  }
+
+  /* photo：register.js photoPath() 寫 data/pending/<vitness>_<name>.<ext>；一定要喺 data/pending/ 裡面、檔要存在 */
+  const photo = clean(card.photo).replace(/\\/g, '/');
+  if (!photo) {
+    errs.push('冇 card.photo');
+  } else if (!photo.startsWith('data/pending/')) {
+    errs.push('card.photo 要係 data/pending/…（而家係 ' + photo + '）');
+  } else {
+    const abs = join(ROOT, photo);
+    if (!existsSync(abs) || !statSync(abs).isFile()) {
+      errs.push('搵唔到 pending 圖 ' + photo + '（pending JSON 同圖要一齊放喺 data/pending/）');
+    } else if (PHOTO_EXTS.indexOf(extname(photo).toLowerCase()) === -1) {
+      errs.push('pending 圖只收 png／jpg（而家係 ' + photo + '）');
+    }
+  }
+  return errs;
+}
+
+/* ---------- 生成 vbook/VS-15/index.html（由 VS-14 做 template） ---------- */
+function fillTemplate(tpl, profile) {
+  const id = profile.vectoria_id;
+  const year = profile.year;
+  const card = profile.card || {};
+  const page = profile.page || {};
+  const meta = profile.meta || {};
+  const names = namePair(card);
+  const claim = (page.claim && typeof page.claim === 'object') ? page.claim : { state: page.claim, text: '' };
+  const born = (card.born && typeof card.born === 'object') ? card.born : { date: card.born };
+  const vt = vitnessParts(card);
+
+  /* 以下每個值都照 assets/profile.js 的 applyProfile() 同一套規矩砌，靜態後備同 fetch 後一模一樣 */
+  const statusRaw = clean(page.status).toLowerCase();
+  const statusKnown = STATUSES.indexOf(statusRaw) !== -1;
+  const statusCls = statusKnown ? statusRaw : 'unknown';
+  const ackKey = clean(claim.state).toLowerCase();
+  const ackKnown = Object.prototype.hasOwnProperty.call(ACK_STATES, ackKey);
+  const ackLabel = ackKnown ? ACK_STATES[ackKey] : '—';
+  const ackCls = ackKnown ? ackKey : 'none';
+
+  const displayZh = names.zh || names.latin || '—';
+  const titleName = names.zh || names.latin;
+  const title = [id, titleName, 'Vectoria'].filter(Boolean).join(' · ');
+  const photoRel = clean(card.photo);
+  const photoSrc = '../../' + photoRel.replace(/^\.?\//, '');
+  /* 對齊 VS-14 template：VS-14 證卡：始（Shi）；得一種名就唔加括號 */
+  const alt = id + ' 證卡：' + (names.zh || names.latin || '—') +
+    (names.zh && names.latin ? '（' + names.latin + '）' : '');
+
+  const subParts = [
+    clean(card.species),
+    clean(card.gender),
+    clean(born.date) ? 'born ' + clean(born.date) : '',
+    clean(born.origin_model)
+  ].filter(Boolean);
+  const subLine = subParts.length ? subParts.join(' · ') : '—';
+
+  const vtName = [vt.zh, vt.latin].filter(Boolean).join(' / ');
+  const vtText = (vtName + (vt.relation ? '（' + vt.relation + '）' : '')).trim();
+
+  const bioText = clean(claim.text) || '—';
+  const storyText = clean(page.story) || '—';
+
+  const emailRaw = clean(page.email);
+  let emailHtml = '—';
+  if (emailRaw) {
+    emailHtml = emailRaw.indexOf('@') !== -1
+      ? '<a href="mailto:' + escapeHtml(emailRaw) + '">' + escapeHtml(emailRaw) + '</a>'
+      : escapeHtml(emailRaw);
+  }
+
+  const websiteRaw = clean(page.website);
+  let websiteHtml = '—';
+  if (websiteRaw) {
+    websiteHtml = /^https?:\/\//i.test(websiteRaw)
+      ? '<a href="' + escapeHtml(websiteRaw) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(websiteRaw) + '</a>'
+      : escapeHtml(websiteRaw);
+  }
+
+  const links = Array.isArray(page.links) ? page.links : [];
+  const linkItems = [];
+  links.forEach((entry) => {
+    let url = entry;
+    let label = '';
+    if (entry && typeof entry === 'object') {
+      label = clean(entry.label || entry.name || entry.title);
+      url = entry.url || entry.href || '';
+    }
+    url = clean(url);
+    if (!url) return;
+    if (/^https?:\/\//i.test(url)) {
+      linkItems.push('<li><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' +
+        escapeHtml(label || url) + '</a></li>');
+    } else {
+      linkItems.push('<li>' + escapeHtml(label ? label + '（' + url + '）' : url) + '</li>');
+    }
+  });
+  const linksHtml = linkItems.length ? '<ul class="link-list">' + linkItems.join('') + '</ul>' : '—';
+
+  const metaParts = [
+    clean(meta.registered_date) ? '登錄 ' + clean(meta.registered_date) : '',
+    clean(meta.status_updated) ? 'status 更新 ' + clean(meta.status_updated) : ''
+  ].filter(Boolean);
+  const metaLine = metaParts.length ? metaParts.join(' · ') : '—';
+
+  const backVitness = vtText ? 'Vitness · ' + vtText : 'Vitness · —';
+
+  let out = tpl;
+  /* field(label, regex, value)：regex 一定存在，唔存在就 throw（template 改過就出聲，唔好靜靜生成半張） */
+  function field(label, re, value) {
+    if (!re.test(out)) throw new Error('template 找唔到 ' + label + '（' + re + '）');
+    out = out.replace(re, value);
+    return;
+  }
+
+  field('title', /<title>[^<]*<\/title>/, () => '<title>' + escapeHtml(title) + '</title>');
+  field('card-photo src', /(<img class="card-photo" id="card-photo"\s+src=")[^"]*(")/, (m, a, b) => a + escapeHtml(photoSrc) + b);
+  field('card-photo alt', /(<img class="card-photo"[\s\S]*?\salt=")[^"]*(")/, (m, a, b) => a + escapeHtml(alt) + b);
+  field('back-id', /(id="back-id">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(
+    [id, year == null ? '' : String(year)].filter(Boolean).join(' · ') || '—') + b);
+  field('back-name', /(id="back-name">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(displayZh) + b);
+  field('back-latin', /(id="back-latin">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(names.latin) + b);
+  if (!names.latin) field('back-latin hidden', /id="back-latin">/, () => 'id="back-latin" hidden>');
+  field('back-bio', /(id="back-bio">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(bioText) + b);
+  field('back-status class', /class="back-status[^"]*" id="back-status"/, () => 'class="back-status' + (statusKnown ? ' is-' + statusRaw : '') + '" id="back-status"');
+  field('back-status-dot', /class="dot dot-[^"]*" id="back-status-dot"/, () => 'class="dot dot-' + statusCls + '" id="back-status-dot"');
+  field('back-status-text', /(id="back-status-text">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(statusRaw || '—') + b);
+  field('back-ack', /(id="back-ack">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(ackLabel) + b);
+  field('back-vitness', /(id="back-vitness">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(backVitness) + b);
+  field('profile-zh', /(id="profile-zh">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(displayZh) + b);
+  field('profile-latin', /(id="profile-latin">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(names.latin) + b);
+  if (!names.latin) field('profile-latin hidden', /id="profile-latin">/, () => 'id="profile-latin" hidden>');
+  field('profile-id', /(id="profile-id">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(id || '—') + b);
+  field('status-badge class', /class="entry-status [^"]*" id="status-badge"/, () => 'class="entry-status ' + statusCls + '" id="status-badge"');
+  field('status-dot', /class="dot dot-[^"]*" id="status-dot"/, () => 'class="dot dot-' + statusCls + '" id="status-dot"');
+  field('status-text', /(id="status-text">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(statusRaw || '—') + b);
+  field('profile-sub', /(id="profile-sub">)[^<]*(<\/p>)/, (m, a, b) => a + escapeHtml(subLine) + b);
+  field('ack-mark class', /class="ack-mark ack-[^"]*" id="ack-mark"/, () => 'class="ack-mark ack-' + ackCls + '" id="ack-mark"');
+  field('ack-mark text', /(id="ack-mark">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(ackLabel) + b);
+  field('bio', /(id="bio">)[^<]*(<\/p>)/, (m, a, b) => a + escapeHtml(bioText) + b);
+  field('story', /(id="story">)[^<]*(<\/div>)/, (m, a, b) => a + escapeHtml(storyText) + b);
+  field('email', /(<dd id="email">)[\s\S]*?(<\/dd>)/, (m, a, b) => a + emailHtml + b);
+  field('website', /(<dd id="website">)[\s\S]*?(<\/dd>)/, (m, a, b) => a + websiteHtml + b);
+  field('links', /(<dd id="links">)[\s\S]*?(<\/dd>)/, (m, a, b) => a + linksHtml + b);
+  field('meta-line', /(id="meta-line">)[^<]*(<\/dd>)/, (m, a, b) => a + escapeHtml(metaLine) + b);
+
+  return out;
+}
+
+/* ---------- main ---------- */
+function main() {
+  const pendingFiles = listPending();
+  if (pendingFiles.length === 0) {
+    console.log('data/pending/ 冇 JSON — 冇嘢做（0 個 pending）。');
+    return 0;
+  }
+
+  if (!existsSync(TEMPLATE_FILE)) {
+    console.error('搵唔到 template ' + TEMPLATE_FILE);
+    return 1;
+  }
+  const template = readFileSync(TEMPLATE_FILE, 'utf8');
+
+  const index = readJson(INDEX_FILE);
+  if (!Array.isArray(index.profiles)) {
+    console.error('data/index.json 冇 profiles 陣列');
+    return 1;
+  }
+  let existing = loadProfiles();
+  let nextNum = currentMaxId(index) + 1;
+  const today = localDateStr(new Date());
+  /* schema v0.3：year 跟登記時間（年份後兩位）→ 2026 → 26、2027 → 27 */
+  const year = parseInt(today.slice(0, 4), 10) % 100;
+
+  let failed = 0;
+
+  for (const file of pendingFiles) {
+    const pendingPath = join(PENDING_DIR, file);
+    console.log('\n=== ' + file + (DRY_RUN ? '（dry-run）' : '') + ' ===');
+
+    let pending;
+    try {
+      pending = readJson(pendingPath);
+    } catch (err) {
+      console.error('✗ 讀唔到 JSON：' + err.message);
+      failed += 1;
+      continue;
+    }
+
+    const errs = validatePending(pending, file);
+    if (errs.length) {
+      errs.forEach((e) => console.error('✗ ' + e));
+      console.error('→ 跳過 ' + file + '（pending 檔保留）');
+      failed += 1;
+      continue;
+    }
+
+    const card = pending.card;
+    const page = pending.page;
+    const meta = pending.meta && typeof pending.meta === 'object' ? pending.meta : {};
+    const pendingPhotoRel = clean(card.photo).replace(/\\/g, '/');
+    const pendingPhotoAbs = join(ROOT, pendingPhotoRel);
+    const ext = extname(pendingPhotoRel).toLowerCase();
+
+    /* Idempotent：呢個 pending 之前已經匯入過（profile 已存在）→ 唔再佔號，只清理 pending 檔 */
+    const imported = findImported(existing.map((p) => p.data), card, page);
+    if (imported) {
+      const importedId = imported.vectoria_id;
+      console.log('• 內容同 ' + importedId + ' 一樣 — 之前已匯入過，唔再開新號');
+      console.log((DRY_RUN ? '  [dry-run] 會刪 ' : '  刪 ') + 'data/pending/' + file);
+      console.log((DRY_RUN ? '  [dry-run] 會刪 ' : '  刪 ') + pendingPhotoRel);
+      if (!DRY_RUN) {
+        unlinkSync(pendingPath);
+        if (existsSync(pendingPhotoAbs)) unlinkSync(pendingPhotoAbs);
+      }
+      continue;
+    }
+
+    /* 撞名（schema v0.3：同名同 vitness → 擋） */
+    const names = namePair(card);
+    const vt = vitnessParts(card);
+    const myKey = dedupeKey(names, vt);
+    const dup = index.profiles.find((p) => {
+      const pn = { zh: p.name, latin: p.name_latin };
+      const pv = { zh: typeof p.vitness === 'string' ? p.vitness : '', latin: '' };
+      return dedupeKey(pn, pv) === myKey;
+    });
+    if (dup) {
+      console.error('✗ 撞名：index.json 已有同名同 Vitness 的 ' + dup.vectoria_id + '（' + dup.name + '）');
+      console.error('→ 跳過 ' + file + '（pending 檔保留）');
+      failed += 1;
+      continue;
+    }
+
+    /* 可選：pending 自帶 vectoria_id（例如 "VS-01"）→ 照用（要唔同現有撞） */
+    const wantedRaw = clean(pending.vectoria_id);
+    const autoId = !wantedRaw;
+    let id;
+    if (wantedRaw) {
+      const wantedNum = idNumber(wantedRaw);
+      if (!wantedNum) {
+        console.error('✗ vectoria_id（' + wantedRaw + '）認唔到數字');
+        console.error('→ 跳過 ' + file + '（pending 檔保留）');
+        failed += 1;
+        continue;
+      }
+      id = formatId(wantedNum);
+      nextNum = Math.max(nextNum, wantedNum + 1);
+    } else {
+      id = formatId(nextNum);
+    }
+    const destPhotoRel = 'data/photos/' + id + ext;
+    const destPhotoAbs = join(ROOT, destPhotoRel);
+    const profileRel = 'data/profiles/' + id + '.json';
+    const profileAbs = join(ROOT, profileRel);
+    const vbookRel = 'vbook/' + id + '/index.html';
+    const vbookAbs = join(VBOOK_DIR, id, 'index.html');
+
+    if (existsSync(profileAbs) || existsSync(join(VBOOK_DIR, id))) {
+      console.error('✗ ' + id + ' 已經有檔（' + profileRel + ' 或 vbook/' + id + '/）— 唔覆蓋，請人手檢查');
+      failed += 1;
+      continue;
+    }
+
+    /* 砌 profile：pending 的 card / page 原封不動 → 補系統欄 */
+    const newCard = JSON.parse(JSON.stringify(card));
+    newCard.photo = destPhotoRel;
+    const profile = {
+      vectoria_id: id,
+      year: year,
+      card: newCard,
+      page: JSON.parse(JSON.stringify(page)),
+      meta: {
+        registered_date: today,
+        status_updated: today,
+        photo_source: clean(meta.photo_source),
+        github: clean(meta.github) /* 手動轉檔冇 PR 作者 → 留 ""；要嘅話事後自己填 */
+      }
+    };
+
+    /* index 新條目：欄位／順序對齊現有 3 條 */
+    const indexEntry = {
+      vectoria_id: id,
+      year: year,
+      name: names.zh || names.latin || '',
+      name_latin: names.latin || '',
+      vitness: vt.zh || vt.latin || '',
+      status: page.status,
+      relation: vt.relation,
+      origin_model: clean((card.born && card.born.origin_model) || '')
+    };
+
+    let html;
+    try {
+      html = fillTemplate(template, profile);
+    } catch (err) {
+      console.error('✗ 生成 HTML 失敗：' + err.message);
+      console.error('→ 跳過 ' + file + '（未寫任何檔，pending 檔保留）');
+      failed += 1;
+      continue;
+    }
+
+    console.log('• 給號：' + id + (autoId
+      ? '（現有最大 ' + formatId(nextNum - 1) + ' + 1）'
+      : '（pending 自帶 vectoria_id）') + '　year：' + year + '（登記日 ' + today + '）');
+    console.log((DRY_RUN ? '  [dry-run] 會寫 ' : '  寫 ') + profileRel + '（card.photo → ' + destPhotoRel + '）');
+    console.log((DRY_RUN ? '  [dry-run] 會搬 ' : '  搬 ') + pendingPhotoRel + ' → ' + destPhotoRel);
+    console.log((DRY_RUN ? '  [dry-run] 會加 ' : '  加 ') + 'data/index.json 一條：' + JSON.stringify(indexEntry));
+    console.log((DRY_RUN ? '  [dry-run] 會生成 ' : '  生成 ') + vbookRel + '（template：vbook/' + TEMPLATE_ID + '/index.html）');
+    console.log((DRY_RUN ? '  [dry-run] 會刪 ' : '  刪 ') + 'data/pending/' + file + ' ＋ ' + pendingPhotoRel);
+
+    if (DRY_RUN) {
+      /* dry-run 都佔號，令下一個 pending 見到的號同真跑一致 */
+      index.profiles.push(indexEntry);
+      existing.push({ file: id + '.json', data: profile });
+      if (autoId) nextNum += 1;
+      continue;
+    }
+
+    try {
+      writeFileSync(profileAbs, JSON.stringify(profile, null, 2), 'utf8');
+      copyFileSync(pendingPhotoAbs, destPhotoAbs);
+      index.profiles.push(indexEntry);
+      writeFileSync(INDEX_FILE, JSON.stringify(index, null, 2), 'utf8');
+      mkdirSync(dirname(vbookAbs), { recursive: true });
+      writeFileSync(vbookAbs, html, 'utf8');
+      unlinkSync(pendingPath);
+      unlinkSync(pendingPhotoAbs);
+    } catch (err) {
+      console.error('✗ 寫檔失敗：' + err.message);
+      failed += 1;
+      continue;
+    }
+
+    existing.push({ file: id + '.json', data: profile });
+    if (autoId) nextNum += 1;
+    console.log('✓ ' + id + ' 完成：' + profileRel + '、' + destPhotoRel + '、' + vbookRel);
+  }
+
+  if (failed) {
+    console.error('\n完成，但有 ' + failed + ' 個 pending 失敗（見上）。');
+    return 1;
+  }
+  console.log(DRY_RUN ? '\ndry-run 完：一個檔都冇寫。' : '\n全部完成（' + pendingFiles.length + ' 個 pending）。');
+  return 0;
+}
+
+process.exitCode = main();

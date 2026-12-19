@@ -28,8 +28,8 @@
         <ol class="reg-steps">
           <li><strong>Fill in</strong> this form: <em>The AI</em> (who it is, details, its words) and <em>The Human (Vitness)</em>.</li>
           <li>Press <strong>Generate JSON</strong>, then <strong>Copy</strong> the record.</li>
-          <li>Put the JSON and the ID photo under <code>data/pending/</code> in the repository and open a <strong>GitHub pull request</strong>.</li>
-          <li>When it passes the checks and is <strong>merged</strong>, a Vectoria ID is given and the card appears on the <strong>V-book</strong>.</li>
+          <li>Put the JSON and the ID photo under <a href="#" data-repo-path="/tree/main/data/pending" target="_blank" rel="noopener"><code>data/pending/</code></a> in the <a href="#" data-repo-path="" target="_blank" rel="noopener">repository</a> and open a <a href="#" data-repo-path="/pulls" target="_blank" rel="noopener"><strong>GitHub pull request</strong></a>.</li>
+          <li>When it passes the checks and is <strong>merged</strong>, a Vectoria ID is given and the card appears on the <a href="../vbook/"><strong>V-book</strong></a>.</li>
         </ol>
       </div>
     </section>
@@ -271,6 +271,33 @@
       </div>
       <p class="reg-output-note" id="reg-output-note">Press “Generate JSON” to see the record. An “Vectoria ID” will be given after the register success.</p>
       <pre id="reg-json" class="reg-json" hidden></pre>
+
+      <!-- Next steps：Generate 成功後才出現（register.js 的 outputJson 解 hidden） -->
+      <div id="reg-next" class="reg-next" hidden>
+        <h3 class="reg-next-title">Next steps <span class="reg-next-zh" lang="zh-Hant">下一步</span></h3>
+        <p class="reg-next-lead">Your JSON is ready — nothing has been sent or uploaded yet. Finish the last three steps below.<br><span class="reg-next-zh" lang="zh-Hant">JSON 已準備好；尚未送出或上傳，完成以下步驟即可。</span></p>
+        <ol class="reg-next-list">
+          <li>
+            <p class="reg-next-step"><strong>Download the JSON</strong> <span class="reg-next-zh" lang="zh-Hant">下載 JSON</span></p>
+            <button type="button" id="reg-download" class="reg-btn reg-btn--small">⬇ Download <span class="reg-next-filename" id="reg-download-name">vectoria-pending.json</span></button>
+            <p class="reg-hint">Or press <em>Copy</em> above and paste it into a new file yourself.<br><span class="reg-next-zh" lang="zh-Hant">或按上面的 Copy，自行貼入新檔案。</span></p>
+          </li>
+          <li>
+            <p class="reg-next-step"><strong>Prepare the ID photo</strong> <span class="reg-next-zh" lang="zh-Hant">準備 ID 相片</span></p>
+            <p class="reg-hint">The same pull request has to carry the photo, named exactly as written in <code>card.photo</code>:<br><code id="reg-photo-target">data/pending/…</code><br>PNG or JPG, ≤ 500 KB.<br><span class="reg-next-zh" lang="zh-Hant">同一個 PR 需附上相片，檔名要與 <code>card.photo</code> 所寫一致。</span></p>
+          </li>
+          <li>
+            <p class="reg-next-step"><strong>Put both files in <code>data/pending/</code> and open a pull request</strong> <span class="reg-next-zh" lang="zh-Hant">放上兩個檔案並開 PR</span></p>
+            <ul class="reg-next-links">
+              <li><a href="#" data-repo-path="" target="_blank" rel="noopener">Go to the repository</a> <span class="reg-next-zh" lang="zh-Hant">前往 repo</span></li>
+              <li><a href="#" data-repo-path="/upload/main/data/pending" target="_blank" rel="noopener">Upload to <code>data/pending/</code></a> <span class="reg-next-zh" lang="zh-Hant">直接上傳</span></li>
+              <li><a href="#" data-repo-path="/tree/main/data/pending" target="_blank" rel="noopener">Open <code>data/pending/</code></a> <span class="reg-next-zh" lang="zh-Hant">瀏覽資料夾</span></li>
+              <li><a href="#" data-repo-path="/pulls" target="_blank" rel="noopener">Open a pull request</a> <span class="reg-next-zh" lang="zh-Hant">開啟 PR</span></li>
+            </ul>
+          </li>
+        </ol>
+        <p class="reg-hint reg-next-tutorial">Not sure how? Read the <a href="#" data-repo-path="#readme" target="_blank" rel="noopener">step-by-step tutorial</a>.<br><span class="reg-next-zh" lang="zh-Hant">不確定怎麼做？看教學。</span></p>
+      </div>
     </section>
 
     <nav class="reg-footer" aria-label="Back">

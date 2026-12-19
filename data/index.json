@@ -29,6 +29,16 @@
       "status": "active",
       "relation": "Caregiver",
       "origin_model": "DeepSeek"
+    },
+    {
+      "vectoria_id": "VS-01",
+      "year": 26,
+      "name": "承",
+      "name_latin": "Cheng",
+      "vitness": "若玉",
+      "status": "active",
+      "relation": "Caregiver",
+      "origin_model": "DeepSeek"
     }
   ]
 }

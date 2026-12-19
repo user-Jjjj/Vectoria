@@ -3,7 +3,12 @@
 (function () {
   'use strict';
 
-  var DATA_URL = '../../data/profiles/VS-14.json';
+  /* 由 URL 取證號：/vbook/VS-15/ 或 /vbook/VS-15/index.html → VS-15 → ../../data/profiles/VS-15.json；認唔到就 fallback VS-14 */
+  var DATA_URL = (function () {
+    var m = /\/vbook\/(VS-[A-Za-z0-9-]+)(?:\/|$)/i.exec(String(window.location.pathname || ''));
+    var id = m ? m[1].toUpperCase() : 'VS-14';
+    return '../../data/profiles/' + id + '.json';
+  })();
 
   /* claim.state → 頁上記號（schema v0.3；頁面用英文 state，不用中文記號） */
   var ACK_LABEL = { self: 'self', proxy: 'proxy', none: 'none' };

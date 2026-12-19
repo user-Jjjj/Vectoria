@@ -19,7 +19,10 @@
   var RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman', 'Other'];
   var RELATION_OTHER = 'Other';
   var INDEX_URL = '../data/index.json';
+  /* repo URL：只改這一行；HTML 的連結靠 data-repo-path 由 applyRepoLinks() 補上 */
+  var REPO_URL = 'https://github.com/user-Jjjj/Vectoria';
   var DEFAULT_NOTE = 'Press “Generate JSON” to see the record. An “Vectoria ID” will be given after the register success.';
+  var DOWNLOAD_FALLBACK = 'vectoria-pending.json';
 
   function $(id) { return document.getElementById(id); }
   function clean(v) { return v == null ? '' : String(v).trim(); }
@@ -31,7 +34,8 @@
     links: [{ label: '', url: '' }],
     photo: null,
     photoUrl: '',
-    generated: false
+    generated: false,
+    downloadName: DOWNLOAD_FALLBACK
   };
   var errorIds = [];
   var generating = false;
@@ -398,7 +402,43 @@
     els.copy.textContent = 'Copy';
     els.copy.classList.remove('is-done');
     state.generated = true;
+    state.downloadName = 'vectoria-' + (slugOf(els.nameZh.value || els.nameLatin.value) || 'pending') + '.json';
+    if (els.downloadName) els.downloadName.textContent = state.downloadName;
+    if (els.photoTarget) els.photoTarget.textContent = photoPath() || 'data/pending/…';
+    if (els.download) els.download.disabled = false;
+    if (els.next) els.next.hidden = false;
     setNote('Generated at ' + timeStr() + '.', 'ok');
+  }
+
+  /* ---------- next steps：repo 連結 ＋ 下載 JSON ---------- */
+  /* 所有 repo 連結寫在 HTML 的 data-repo-path（路徑前綴）：href = REPO_URL + path */
+  function applyRepoLinks() {
+    var links = document.querySelectorAll('a[data-repo-path]');
+    Array.prototype.forEach.call(links, function (a) {
+      a.setAttribute('href', REPO_URL + a.getAttribute('data-repo-path'));
+    });
+  }
+
+  function onDownload() {
+    var text = els.json.textContent || '';
+    if (!text) return;
+    var name = state.downloadName || DOWNLOAD_FALLBACK;
+    var blob = new Blob([text + '\n'], { type: 'application/json' });
+    if (window.navigator && window.navigator.msSaveBlob) {
+      window.navigator.msSaveBlob(blob, name);
+      return;
+    }
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(function () {
+      try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ }
+    }, 1000);
   }
 
   function setNote(text, kind) {
@@ -495,6 +535,11 @@
     els.copy.textContent = 'Copy';
     els.copy.classList.remove('is-done');
     state.generated = false;
+    state.downloadName = DOWNLOAD_FALLBACK;
+    if (els.downloadName) els.downloadName.textContent = DOWNLOAD_FALLBACK;
+    if (els.photoTarget) els.photoTarget.textContent = 'data/pending/…';
+    if (els.download) els.download.disabled = true;
+    if (els.next) els.next.hidden = true;
     setNote(DEFAULT_NOTE, '');
   }
 
@@ -528,10 +573,15 @@
       copy: $('reg-copy'),
       note: $('reg-output-note'),
       generate: $('reg-generate'),
-      reset: $('reg-reset')
+      reset: $('reg-reset'),
+      next: $('reg-next'),
+      download: $('reg-download'),
+      downloadName: $('reg-download-name'),
+      photoTarget: $('reg-photo-target')
     };
     if (!els.form || !els.json) return;
 
+    applyRepoLinks();
     renderLinks();
     updateCounts();
     setNote(DEFAULT_NOTE, '');
@@ -594,6 +644,7 @@
     els.form.addEventListener('submit', onGenerate);
     els.copy.addEventListener('click', onCopy);
     els.reset.addEventListener('click', onReset);
+    if (els.download) els.download.addEventListener('click', onDownload);
   }
 
   if (document.readyState === 'loading') {

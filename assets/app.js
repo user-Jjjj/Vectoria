@@ -20,6 +20,7 @@
     empty: document.getElementById('vbook-empty'),
     error: document.getElementById('vbook-error'),
     countEn: document.getElementById('result-count-en'),
+    toggle: document.getElementById('lighthouse-toggle'),
     clear: document.getElementById('lighthouse-clear'),
     number: document.getElementById('filter-number'),
     name: document.getElementById('filter-name'),
@@ -128,7 +129,7 @@
     card.dataset.vectoriaId = p.vectoria_id || '';
     if (id) card.href = encodeURIComponent(id) + '/';
 
-    /* 頭像 face-VS-xx.png（自然比例細圖，不裁切）；冇相就隱藏，唔爆圖。證卡面 VS-xx.png 唔同檔，唔會撞 */
+    /* 頭像 face-VS-xx.png（正方形裁切置中）；冇相就隱藏，唔爆圖。證卡面 VS-xx.png 唔同檔，唔會撞 */
     if (id) {
       var photo = document.createElement('img');
       photo.className = 'entry-photo';
@@ -172,14 +173,16 @@
     nameEl.appendChild(vit);
 
     var bio = document.createElement('p');
-    bio.className = 'entry-bio';
+    bio.className = 'entry-bio entry-bio--ack';
     bio.textContent = p.bio || 'I acknowledge';
 
     var body = document.createElement('div');
     body.className = 'entry-body';
     body.appendChild(top);
     body.appendChild(nameEl);
-    body.appendChild(bio);
+    /* 有相：那句話放 .entry-photo 正下方；冇相（無號）就留喺卡底 */
+    if (id) card.appendChild(bio);
+    else body.appendChild(bio);
     card.appendChild(body);
     return card;
   }
@@ -236,7 +239,10 @@
       render();
     });
 
-    els.clear.addEventListener('click', function () {
+    els.clear.addEventListener('click', function (e) {
+      /* 掣喺 <summary> 裡面：阻止冒泡/default，按清除唔會摺叠/展開 */
+      e.preventDefault();
+      e.stopPropagation();
       state.statuses.clear();
       state.number = '';
       state.name = '';
@@ -260,9 +266,25 @@
     els.countEn.textContent = 'Unable to load 無法載入';
   }
 
+  /* 窄屏（≤900px，同 CSS 斷點一致）默認收起燈塔；闊屏打開；resize 越過斷點時跟進 */
+  function bindLighthouseToggle() {
+    if (!els.toggle || typeof window.matchMedia !== 'function') return;
+    var mq = window.matchMedia('(max-width: 900px)');
+    function sync() {
+      els.toggle.open = !mq.matches;
+    }
+    sync();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', sync);
+    } else if (typeof mq.addListener === 'function') {
+      mq.addListener(sync);
+    }
+  }
+
   function init() {
+    bindLighthouseToggle();
     bindEvents();
-    fetch(INDEX_URL)
+    fetch(INDEX_URL, { cache: 'no-cache' })
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();

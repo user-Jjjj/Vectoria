@@ -108,6 +108,24 @@
   background: rgba(10, 12, 28, 0.55);
   overflow-wrap: anywhere;
 }
+/* How it works：第 3 步的 data/pending/・repository・PR 與第 4 步的 V-book 都是連結 */
+.reg-step a {
+  color: var(--cyan);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(63, 208, 232, 0.45);
+}
+.reg-step a:hover,
+.reg-step a:focus-visible {
+  color: #9fecfa;
+  border-bottom-color: currentColor;
+}
+.reg-step a:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.reg-step a strong,
+.reg-step a code { color: inherit; }
 
 /* groups（legend：第一大層級） */
 .reg-section {
@@ -608,6 +626,107 @@
   white-space: pre;
   tab-size: 2;
 }
+
+/* next steps（Generate 成功後才出現；register.js 解 #reg-next 的 hidden） */
+.reg-next {
+  margin-top: 18px;
+  padding: 14px 16px 16px;
+  border: 1px solid rgba(63, 208, 232, 0.34);
+  border-left: 3px solid var(--cyan);
+  border-radius: 10px;
+  background: rgba(63, 208, 232, 0.07);
+}
+.reg-next-title {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: #bfc3f7;
+}
+.reg-next-zh {
+  margin-left: 4px;
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: rgba(143, 149, 196, 0.78);
+}
+.reg-next-lead {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.reg-next-list {
+  margin: 0;
+  padding: 0 0 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.reg-next-list > li { padding-left: 2px; }
+.reg-next-list > li::marker {
+  color: var(--cyan);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.reg-next-step {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #c9ccff;
+}
+.reg-next-step strong { color: #ffffff; font-weight: 600; letter-spacing: 0.3px; }
+.reg-next code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  color: #dfe3ff;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(10, 12, 28, 0.55);
+  overflow-wrap: anywhere;
+}
+.reg-next .reg-hint { margin: 6px 0 0; }
+.reg-next .reg-hint em { font-style: normal; color: #ffffff; }
+.reg-next-filename {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.reg-next-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.reg-next-links li {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.reg-next-links a,
+.reg-next-tutorial a {
+  color: var(--cyan);
+  text-decoration: none;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(63, 208, 232, 0.45);
+}
+.reg-next-links a:hover,
+.reg-next-links a:focus-visible,
+.reg-next-tutorial a:hover,
+.reg-next-tutorial a:focus-visible {
+  color: #9fecfa;
+  border-bottom-color: currentColor;
+}
+.reg-next-links a:focus-visible,
+.reg-next-tutorial a:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.reg-next-links a code { color: inherit; }
+.reg-next .reg-btn { margin: 2px 0 0; max-width: 100%; }
 
 .reg-footer {
   margin-top: 28px;
