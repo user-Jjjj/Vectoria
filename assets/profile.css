@@ -588,358 +588,217 @@
   will-change: transform;
 }
 
-/* 背面：CSS 簡證面（v6：背面 fx 層見下面 .back-fx；默認版本 E＝暗海圖「更少、更暗、更神秘」；正面唔受影響） */
+/* ---------- 背面（0.12.0）：深海等深線＋四芒星節點網絡（demo5 設計，由 design/back-preview/back-anim-demo5.html 移植） ----------
+   底色＝正面 v4 同一個藍紫漸層（亮、唔再深 navy）；等深線用藍→淺藍對角 gradient（粗啲）、
+   .ct-wrap mask 亮帶 8s 左右來回（波動）；10 粒四芒星（跟若玉綠色點的座標）、13 條線（距離 <= 250 連）、
+   edge opacity ×0.7（near .042↔.595、mid .028↔.385、far .021↔.245）；beacon 光；冇 V 水印。
+   全部 cqw（= .card-stage 闊 1%，同卡寬）；.bfx z-index:-1（.card-face--back 有 transform 自成 stacking context）→ 喺字下面。
+   原有 data-driven 欄位（#back-id／#back-name／#back-latin／#back-bio／#back-status／#back-ack／#back-vitness）照用。 */
 .card-face--back {
   transform: rotateY(180deg);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
-  padding: clamp(14px, 3.6%, 26px) clamp(16px, 4%, 30px);
-  padding: clamp(14px, 3.8cqw, 24px) clamp(16px, 4.5cqw, 28px);
+  padding: 3.32cqw 4.79cqw 3.69cqw;
   text-align: left;
   border: 1px solid rgba(140, 150, 255, 0.3);
   background:
-    radial-gradient(circle at 15% 12%, rgba(63, 208, 232, 0.22), transparent 52%),
-    radial-gradient(circle at 88% 90%, rgba(123, 69, 232, 0.28), transparent 55%),
-    linear-gradient(150deg, #10132c 0%, #1b1b50 55%, #2a1a5e 100%);
+    radial-gradient(54cqw 50cqw at 55% 44%, rgba(7, 16, 46, 0.60) 0%, rgba(9, 18, 54, 0.36) 46%, rgba(10, 20, 60, 0) 78%),
+    radial-gradient(58cqw 46cqw at 0% 0%, rgba(126, 208, 255, 0.95) 0%, rgba(111, 188, 253, 0.50) 36%, rgba(111, 188, 253, 0) 72%),
+    radial-gradient(60cqw 50cqw at 100% 0%, rgba(64, 133, 245, 0.95) 0%, rgba(64, 133, 245, 0.35) 42%, rgba(64, 133, 245, 0) 74%),
+    radial-gradient(66cqw 52cqw at 100% 100%, rgba(47, 0, 88, 0.95) 0%, rgba(58, 6, 96, 0.55) 40%, rgba(60, 8, 100, 0) 76%),
+    radial-gradient(46cqw 42cqw at 0% 100%, rgba(79, 76, 149, 0.85) 0%, rgba(79, 76, 149, 0.30) 45%, rgba(79, 76, 149, 0) 74%),
+    linear-gradient(135deg, #3d6ad6 0%, #3347b8 32%, #26228a 58%, #180f70 80%, #2b0a66 100%);
 }
 
-/* F（默認）：底色再深海少少（比共用底更冷、更藍，壓走紫調；只影響 F 底，不改 A–E） */
-body[data-back="f"] .card-face--back {
+/* fx 容器（喺文字下面） */
+.bfx { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bfx .fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* 等深線：邊緣 radial mask（gradient 來自 SVG #ct-grad：#3f6fe0 → #8bb9ff → #bfe3ff） */
+.bfx .fx-contours {
+  -webkit-mask-image: radial-gradient(ellipse 86% 82% at 56% 42%, #000 38%, rgba(0, 0, 0, 0.62) 72%, transparent 100%);
+  mask-image: radial-gradient(ellipse 86% 82% at 56% 42%, #000 38%, rgba(0, 0, 0, 0.62) 72%, transparent 100%);
+}
+/* 等深線波動：mask 亮帶（alpha .05→1）由左掃到右再返（8s alternate） */
+.bfx .ct-wrap {
+  position: absolute; inset: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(105deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.12) 14%, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 0.12) 78%, rgba(0, 0, 0, 0.05) 100%);
+  mask-image: linear-gradient(105deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.12) 14%, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 0.12) 78%, rgba(0, 0, 0, 0.05) 100%);
+  -webkit-mask-size: 200% 100%; mask-size: 200% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: 50% 50%; mask-position: 50% 50%;
+  animation: bfx-ct-swell 8s ease-in-out infinite alternate;
+}
+@keyframes bfx-ct-swell {
+  from { -webkit-mask-position: 0% 50%; mask-position: 0% 50%; }
+  to { -webkit-mask-position: 100% 50%; mask-position: 100% 50%; }
+}
+
+/* 節點網絡（四芒星＋線）；底亮咗 → normal 疊 */
+.bfx .fx-net { mix-blend-mode: normal; animation: bfx-net-breathe 4.6s ease-in-out infinite alternate; }
+@keyframes bfx-net-breathe { from { opacity: 0.86; } to { opacity: 1; } }
+.bfx .net-drift { animation: bfx-net-drift 36s ease-in-out infinite alternate; }
+@keyframes bfx-net-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0.46cqw, -0.28cqw, 0); } }
+
+.bfx .fx-net .edge line { stroke: #a8dcff; }
+.bfx .fx-net .edge.far line { stroke-width: 0.078cqw; stroke-opacity: 0.10; }
+.bfx .fx-net .edge.far.glow line { stroke-width: 0.147cqw; stroke-opacity: 0.03; stroke: #7fd6ff; }
+.bfx .fx-net .edge.mid line { stroke-width: 0.078cqw; stroke-opacity: 0.13; }
+.bfx .fx-net .edge.mid.glow line { stroke-width: 0.166cqw; stroke-opacity: 0.04; stroke: #7fd6ff; }
+.bfx .fx-net .edge.near line { stroke-width: 0.074cqw; stroke-opacity: 0.17; stroke: #c8ecff; }
+.bfx .fx-net .edge.near.glow line { stroke-width: 0.184cqw; stroke-opacity: 0.05; stroke: #86dcff; }
+.bfx .fx-net .node.far path { fill: #d7eeff; fill-opacity: 0.34; }
+.bfx .fx-net .node.mid path { fill: #e8f7ff; fill-opacity: 0.44; }
+.bfx .fx-net .node.near path { fill: #f4fcff; fill-opacity: 0.60; }
+
+/* edge 呼吸（opacity）：今次 ×0.7 → far .021↔.245、mid .028↔.385、near .042↔.595 */
+.bfx .fx-net .edge.far { --lo: 0.021; --hi: 0.245; }
+.bfx .fx-net .edge.mid { --lo: 0.028; --hi: 0.385; }
+.bfx .fx-net .edge.near { --lo: 0.042; --hi: 0.595; }
+.bfx .fx-net .edge:not(.glow) line {
+  animation: bfx-edge-breathe var(--d, 8s) ease-in-out infinite alternate;
+  animation-delay: var(--dl, 0s);
+}
+@keyframes bfx-edge-breathe {
+  from { stroke-opacity: var(--lo, 0.1); }
+  to { stroke-opacity: var(--hi, 0.3); }
+}
+
+/* node（四芒星）呼吸：scale 1↔1.6、opacity .3↔1 */
+.bfx .fx-net .nd {
+  transform-box: fill-box; transform-origin: center;
+  animation: bfx-node-breathe var(--d, 8s) ease-in-out infinite alternate;
+  animation-delay: var(--dl, 0s);
+}
+@keyframes bfx-node-breathe {
+  from { transform: scale(1); opacity: 0.30; }
+  to { transform: scale(1.6); opacity: 1; }
+}
+.bfx .fx-net .hl {
+  animation: bfx-halo-breathe var(--d, 8s) ease-in-out infinite alternate;
+  animation-delay: var(--dl, 0s);
+}
+@keyframes bfx-halo-breathe {
+  from { opacity: calc(var(--o, 0.3) * 0.12); }
+  to { opacity: var(--o, 0.3); }
+}
+/* 星芒（3 粒）偶然閃 */
+.bfx .fx-net .spark path {
+  opacity: 0;
+  animation: bfx-spark-twinkle var(--d, 13s) ease-in-out infinite;
+  animation-delay: var(--dl, 0s);
+}
+@keyframes bfx-spark-twinkle {
+  0%, 80%, 100% { opacity: 0; }
+  86% { opacity: 1; }
+  90% { opacity: 0.45; }
+  93% { opacity: 0.92; }
+}
+
+/* beacon（右上角落）＋ 同心環（冇 beam） */
+.bfx .beacon { position: absolute; left: 96.41cqw; top: 3.32cqw; width: 0; height: 0; pointer-events: none; }
+.bfx .beacon::before {
+  content: ""; position: absolute; left: -1.94cqw; top: -1.94cqw; width: 3.87cqw; height: 3.87cqw; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.82) 0%, rgba(220,248,255,0.46) 10%, rgba(150,230,255,0.20) 26%, rgba(80,190,235,0.07) 48%, rgba(63,208,232,0) 74%);
+  animation: bfx-beacon-glow 4.6s ease-in-out infinite alternate;
+}
+@keyframes bfx-beacon-glow { from { opacity: 0.72; } to { opacity: 1; } }
+.bfx .beacon::after {
+  content: ""; position: absolute; left: -2.21cqw; top: -2.21cqw; width: 4.42cqw; height: 4.42cqw;
   background:
-    radial-gradient(circle at 15% 12%, rgba(63, 208, 232, 0.17), transparent 50%),
-    radial-gradient(circle at 88% 90%, rgba(70, 58, 196, 0.22), transparent 55%),
-    linear-gradient(150deg, #081226 0%, #0e1838 55%, #161a4c 100%);
+    linear-gradient(to right, transparent calc(50% - 0.045cqw), rgba(190,236,255,0.34) calc(50% - 0.045cqw), rgba(190,236,255,0.34) calc(50% + 0.045cqw), transparent calc(50% + 0.045cqw)) center / 100% 0.09cqw no-repeat,
+    linear-gradient(to bottom, transparent calc(50% - 0.045cqw), rgba(190,236,255,0.34) calc(50% - 0.045cqw), rgba(190,236,255,0.34) calc(50% + 0.045cqw), transparent calc(50% + 0.045cqw)) center / 0.09cqw 100% no-repeat;
+}
+.bfx .rings {
+  position: absolute; left: 96.41cqw; top: 3.32cqw; width: 0; height: 0; pointer-events: none;
+  background: repeating-radial-gradient(circle at 0 0,
+    rgba(170, 220, 255, 0.18) 0 0.09cqw, rgba(170, 220, 255, 0) 0.09cqw 4.24cqw);
+  -webkit-mask-image: radial-gradient(circle at 0 0, rgba(0,0,0,0.9) 0 4.61cqw, rgba(0,0,0,0.32) 20.28cqw, rgba(0,0,0,0) 43.32cqw);
+  mask-image: radial-gradient(circle at 0 0, rgba(0,0,0,0.9) 0 4.61cqw, rgba(0,0,0,0.32) 20.28cqw, rgba(0,0,0,0) 43.32cqw);
+  opacity: 0.42;
 }
 
-/* ---------- 背面 fx 層（六個版本，跟 <body data-back> 切換） ----------
-   版本 F（默認，body[data-back="f"] 或無屬性；URL ?back=f 由 profile.js 寫入）：
-     深海等深線（back-f.svg）：完全無字；有機等高線 28 級（幼線 0.50、每 4 級一條計曲線 0.80）、
-     由上而下溶入暗（SVG linearGradient）；2 條虛線等高線；10 個細十字；15 粒微弱發光節點＋隱約連線（10 段）；
-     8 個柔焦 bokeh 光斑；中央 V 水印唔要，右下角細 V mark 保留（.card-face--back::after，opacity 0.13）；
-     留白：mask 邊緣淡出 ＋ .back-fx::after 暗暈（字區）＋ 暗角 ＋ 薄霧；
-     窄屏（≤420px）換 back-f-m.svg（14 級、幼線 1.30、十字 3、節點 5）。
-   版本 E（body[data-back="e"]；URL ?back=e）：
-     暗海圖（back-contours-e.svg）：等深線 27 條（27–35 範圍）、線超細（0.6–0.9）、opacity 0.06–0.14；
-     格網 opacity 0.05、邊緣刻度極細極淡；無地名、無經緯文字；測深數字 4 個（opacity ≤0.35）＋ 8 個無字標記；
-     保留海峽形狀；中央 V 水印已移除，改為右下角細 V mark（.card-face--back::after，opacity 0.13）；
-     留白：.back-fx__contours 邊緣 mask 淡出 ＋ .back-fx::after 暗暈（字區）＋ 暗角 ＋ 一層薄霧。
-   版本 D（body[data-back="d"]；URL ?back=d）：
-     完整海底地形圖／海圖——等深線 73 條＋測深點＋經緯格網＋邊緣刻度＋ VECTOR STRAIT＋經緯文字，
-     不回 mask／暗暈，保留舊樣（back-contours.svg）。
-   版本 A（body[data-back="a"]；URL ?back=a）：淡網點（13px、白 8.5%）＋ 中央 logo 水印 V。
-   版本 B（body[data-back="b"]；URL ?back=b）：跟正面同一套——
-     同心信標環（同正面一樣以右上 93.4% 6.86% 為中心）＋ 點陣 V 水印（id-v-mask.png 做 mask）
-     ＋ 細網格 ＋ back-top 細 V mark。
-   版本 C（body[data-back="c"]；URL ?back=c）：海浪波紋＋星星座標散點，保留中央 logo 水印 V（見下面 C 區）。
-   圖層：.card-face--back 有 transform（自成一 stacking context），所以 z-index:-1 只會
-   蓋住卡面底色、喺所有文字下面（文字／card-fx／card-sheen 的次序不變）。
-   .back-fx 內部靠 DOM 次序：__contours 排第一 → 水印 __logo 疊在等深線之上 → ::after 暗暈疊最頂（仍在字下）。 */
-.back-fx {
-  position: absolute;
-  inset: 0;
-  display: block;
-  z-index: -1;
-  pointer-events: none;
-}
-.back-fx > span { position: absolute; display: block; pointer-events: none; }
-
-/* F：深海等深線（back-f.svg，viewBox 1085×664 同卡比例一樣 → 跟卡縮放）
-   默認圖層：有機等高線＋虛線＋細十字＋微弱星網；窄屏（≤420px）換 F 疏版 back-f-m.svg。
-   邊緣 mask 淡出（線喺邊位融走；重心偏右上，避開左中名字同左下 bio）＋ ::after 暗暈（見下）。 */
-.back-fx > .back-fx__contours {
-  inset: 0;
-  background: url("back-f.svg") center / 100% 100% no-repeat;
-  -webkit-mask-image: radial-gradient(ellipse 84% 80% at 57% 42%, #000 40%, rgba(0, 0, 0, 0.6) 74%, transparent 100%);
-  mask-image: radial-gradient(ellipse 84% 80% at 57% 42%, #000 40%, rgba(0, 0, 0, 0.6) 74%, transparent 100%);
-}
-/* E：暗海圖（body[data-back="e"]；URL ?back=e） */
-body[data-back="e"] .back-fx > .back-fx__contours {
-  background-image: url("back-contours-e.svg");
-  -webkit-mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, #000 36%, rgba(0, 0, 0, 0.58) 72%, transparent 100%);
-  mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, #000 36%, rgba(0, 0, 0, 0.58) 72%, transparent 100%);
-}
-/* D：舊樣完整版，唔受 mask 影響（body[data-back="d"]；URL ?back=d） */
-body[data-back="d"] .back-fx > .back-fx__contours {
-  background-image: url("back-contours.svg");
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-/* F／E 共用：暗暈（字區淡走）＋ 邊緣暗角 ＋ 一層薄霧；A/B/C/D 唔要 */
-.back-fx::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+/* 字區暗暈（veil）＋薄霧＋噪點 */
+.bfx .veil {
+  position: absolute; inset: 0; pointer-events: none;
   background:
-    /* back-top（品牌／證號）字區 */
-    radial-gradient(ellipse 86% 16% at 50% 5%, rgba(8, 10, 28, 0.88) 0%, rgba(8, 10, 28, 0.62) 50%, rgba(8, 10, 28, 0) 100%),
-    /* back-mid（Name／始／Arche）字區 */
-    radial-gradient(ellipse 30% 26% at 21% 46%, rgba(8, 10, 28, 0.9) 0%, rgba(8, 10, 28, 0.64) 46%, rgba(8, 10, 28, 0) 100%),
-    /* back-bottom（bio／meta）字區 */
-    radial-gradient(ellipse 92% 30% at 44% 93%, rgba(8, 10, 28, 0.92) 0%, rgba(8, 10, 28, 0.66) 50%, rgba(8, 10, 28, 0) 100%),
-    /* 邊緣暗角 */
-    radial-gradient(ellipse 92% 88% at 50% 48%, rgba(4, 6, 18, 0) 46%, rgba(4, 6, 18, 0.38) 80%, rgba(4, 6, 18, 0.72) 100%),
-    /* 一層薄霧 */
+    radial-gradient(ellipse 86% 16% at 50% 5%, rgba(8, 10, 28, 0.85) 0%, rgba(8, 10, 28, 0.58) 50%, rgba(8, 10, 28, 0) 100%),
+    radial-gradient(ellipse 32% 28% at 21% 56%, rgba(8, 10, 28, 0.86) 0%, rgba(8, 10, 28, 0.58) 46%, rgba(8, 10, 28, 0) 100%),
+    radial-gradient(ellipse 78% 30% at 40% 94%, rgba(8, 10, 28, 0.92) 0%, rgba(8, 10, 28, 0.64) 50%, rgba(8, 10, 28, 0) 100%),
+    radial-gradient(ellipse 92% 88% at 50% 48%, rgba(4, 6, 18, 0) 48%, rgba(4, 6, 18, 0.32) 82%, rgba(4, 6, 18, 0.62) 100%),
     linear-gradient(162deg, rgba(146, 192, 255, 0.05) 0%, rgba(146, 192, 255, 0) 38%, rgba(158, 176, 255, 0.04) 100%);
 }
-body[data-back="a"] .back-fx::after,
-body[data-back="b"] .back-fx::after,
-body[data-back="c"] .back-fx::after,
-body[data-back="d"] .back-fx::after { content: none; }
-
-/* A：淡網點（13px、白 8.5%），邊緣慢慢淡出（只有 A 開） */
-.back-fx > .back-fx__dots {
-  display: none;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1.15px, transparent 1.6px);
-  background-size: 13px 13px;
-  -webkit-mask-image: radial-gradient(120% 100% at 50% 45%, #000 32%, rgba(0, 0, 0, 0.35) 100%);
-  mask-image: radial-gradient(120% 100% at 50% 45%, #000 32%, rgba(0, 0, 0, 0.35) 100%);
-}
-/* A／C／D：中央水印 V（正面同一個 id-v-logo.png，放大、淡到 10%）；E 唔要（改為右下角細 mark） */
-.back-fx__logo { display: none; }
-body[data-back="a"] .back-fx__logo,
-body[data-back="c"] .back-fx__logo,
-body[data-back="d"] .back-fx__logo {
-  display: block;
-  left: 50%;
-  top: 50%;
-  width: 34cqw;
-  aspect-ratio: 402 / 334;
-  transform: translate(-50%, -52%);
-  background: url("id-v-logo.png") center / contain no-repeat;
-  opacity: 0.10;
-}
-/* F／E：右下角細 V mark（含蓄版，opacity 0.13）；疊在暗暈之上、文字之下（同一 negative z-index 層，DOM 次序在 .back-fx 之後） */
-.card-face--back::after {
-  content: "";
-  position: absolute;
-  right: 5.2cqw;
-  bottom: 4.4cqw;
-  width: clamp(24px, 6.4cqw, 38px);
-  aspect-ratio: 402 / 334;
-  background: url("id-v-logo.png") center / contain no-repeat;
-  opacity: 0.13;
-  pointer-events: none;
-  z-index: -1;
-}
-body[data-back="a"] .card-face--back::after,
-body[data-back="b"] .card-face--back::after,
-body[data-back="c"] .card-face--back::after,
-body[data-back="d"] .card-face--back::after { content: none; }
-
-/* B 專用圖層：默認收埋 */
-.back-fx > .back-fx__grid,
-.back-fx > .back-fx__rings,
-.back-fx > .back-fx__vwm { display: none; }
-
-/* B：同心信標環（同正面 .vf-fx__rings 同一套，中心 93.4% 6.86%） */
-.back-fx > .back-fx__rings {
-  inset: 0;
-  background: repeating-radial-gradient(circle at 93.4% 6.86%,
-    rgba(201, 204, 255, 0.26) 0 0.09cqw, transparent 0.09cqw 4.1cqw);
-  -webkit-mask-image: radial-gradient(circle at 93.4% 6.86%, rgba(0, 0, 0, 0.95) 0 22cqw, transparent 58cqw);
-  mask-image: radial-gradient(circle at 93.4% 6.86%, rgba(0, 0, 0, 0.95) 0 22cqw, transparent 58cqw);
-  opacity: 0.5;
-}
-/* B：細網格（4.4cqw 一格），由左上淡向右下 */
-.back-fx > .back-fx__grid {
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(201, 204, 255, 0.075) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(201, 204, 255, 0.075) 1px, transparent 1px);
-  background-size: 4.4cqw 4.4cqw;
-  -webkit-mask-image: linear-gradient(160deg, #000 10%, rgba(0, 0, 0, 0.55) 52%, transparent 86%);
-  mask-image: linear-gradient(160deg, #000 10%, rgba(0, 0, 0, 0.55) 52%, transparent 86%);
-}
-/* B：點陣 V 水印（同正面 .vf-fx__wm 一樣用 id-v-mask.png 做 mask，放右下出血） */
-.back-fx > .back-fx__vwm {
-  right: -9cqw;
-  bottom: 1.5cqw;
-  width: 46cqw;
-  height: 38.2cqw;
-  background: linear-gradient(155deg, rgba(232, 244, 255, 0.95), rgba(210, 218, 255, 0.7) 55%, rgba(255, 255, 255, 0.55));
-  -webkit-mask: url("id-v-mask.png") center / contain no-repeat;
-  mask: url("id-v-mask.png") center / contain no-repeat;
-  opacity: 0.15;
-}
-/* B：back-top 細 V mark（back-brand 裡面的 img；A、C 不出現） */
-.back-vmark { display: none; }
-
-/* ---- 版本 C：海浪波紋（海峽波光）＋星星座標散點（body[data-back="c"]；URL ?back=c）----
-   C 保留中央 logo 水印 V（.back-fx__logo），收起 A 的網點。
-   兩張 SVG 都是 viewBox 1085×664（同卡比例一樣）→ background-size: 100% 100%，跟卡縮放；
-   back-waves.svg：7 條細正弦波線（下面亮、上面淡）＋一層淡青暈；
-   back-stars.svg：46 粒大小、亮度不一嘅座標點＋5 粒四角星芒。 */
-.back-fx > .back-fx__waves,
-.back-fx > .back-fx__stars { display: none; }
-.back-fx > .back-fx__waves {
-  inset: 0;
-  background: url("back-waves.svg") center / 100% 100% no-repeat;
-}
-.back-fx > .back-fx__stars {
-  inset: 0;
-  background: url("back-stars.svg") center / 100% 100% no-repeat;
-}
-body[data-back="c"] .back-fx > .back-fx__contours { display: none; }
-body[data-back="c"] .back-fx > .back-fx__waves,
-body[data-back="c"] .back-fx > .back-fx__stars { display: block; }
-
-/* ---- 版本 A：開關 body[data-back="a"]（淡網點＋水印 V） ---- */
-body[data-back="a"] .back-fx > .back-fx__dots { display: block; }
-body[data-back="a"] .back-fx > .back-fx__contours { display: none; }
-
-/* ---- 版本 B：開關 body[data-back="b"] ---- */
-body[data-back="b"] .back-fx > .back-fx__dots,
-body[data-back="b"] .back-fx > .back-fx__logo,
-body[data-back="b"] .back-fx > .back-fx__contours { display: none; }
-body[data-back="b"] .back-fx > .back-fx__grid,
-body[data-back="b"] .back-fx > .back-fx__rings,
-body[data-back="b"] .back-fx > .back-fx__vwm { display: block; }
-body[data-back="b"] .back-brand { display: inline-flex; align-items: center; gap: 1.1cqw; }
-body[data-back="b"] .back-vmark {
-  display: block;
-  flex: none;
-  height: 3.1cqw;
-  width: auto;
-  filter: drop-shadow(0 0 0.8cqw rgba(123, 69, 232, 0.5));
+.bfx .noise {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.5'/></svg>");
 }
 
-.back-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-  font-size: clamp(9px, 1.9cqw, 12px);
-  letter-spacing: 2px;
-  color: var(--muted);
-  text-transform: uppercase;
+/* ---------- 背面內容（demo5 layout：V logo＋VECTORIA 左上、VS-14 · 26 右上、NAME／始／Arche／bio／meta 左下） ---------- */
+.back-top { display: flex; align-items: center; justify-content: space-between; gap: 1.8cqw; }
+.back-brand {
+  display: flex; align-items: center; gap: 1.01cqw;
+  font-size: 1.75cqw; font-weight: 700; letter-spacing: 0.42em; line-height: 1;
+  color: #eef2ff; white-space: nowrap; text-transform: uppercase;
+  text-shadow: 0 0.09cqw 0.92cqw rgba(2, 6, 20, 0.7);
 }
-.back-brand { color: #c9ccff; white-space: nowrap; }
+.back-vmark {
+  display: block; height: 2.49cqw; width: auto; flex: none;
+  filter: drop-shadow(0 0 0.74cqw rgba(123, 69, 232, 0.45));
+}
 .back-id {
-  color: var(--cyan);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.38cqw; letter-spacing: 0.16em; color: #6fe3f4;
+  text-shadow: 0 0 1.29cqw rgba(63, 208, 232, 0.45);
   white-space: nowrap;
 }
-
 .back-mid {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  margin-top: auto; margin-bottom: 2.76cqw; max-width: 59cqw; min-width: 0;
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 2.4cqw;
 }
 .back-label {
-  font-size: 10px;
-  font-size: clamp(9px, 1.7cqw, 11px);
-  letter-spacing: 2px;
-  color: var(--muted);
-  text-transform: uppercase;
+  flex-basis: 100%;
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.97cqw; letter-spacing: 0.36em; color: #b3bfe8;
+  margin-bottom: 0.92cqw; text-transform: uppercase;
 }
 .back-name {
-  font-size: clamp(26px, 5vw, 46px);
-  font-size: clamp(20px, 7.9cqw, 48px);
-  font-weight: 600;
-  line-height: 1.15;
-  color: var(--text);
+  font-size: 9.77cqw; font-weight: 700; line-height: 0.98; letter-spacing: 0.02em; color: #ffffff;
+  text-shadow: 0 0 3.32cqw rgba(110, 190, 255, 0.28), 0 0.18cqw 1.29cqw rgba(0, 4, 16, 0.75);
   overflow-wrap: anywhere;
 }
 .back-latin {
-  font-size: clamp(12px, 1.5vw, 15px);
-  font-size: clamp(11px, 2.6cqw, 16px);
-  letter-spacing: 2px;
-  color: var(--muted);
+  font-size: 2.86cqw; font-weight: 500; letter-spacing: 0.18em; color: #c9d2ff;
+  text-shadow: 0 0.18cqw 1.1cqw rgba(0, 4, 16, 0.7);
 }
-
-.back-bottom {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  gap: clamp(6px, 1.6cqw, 12px);
-  min-width: 0;
-}
+.back-latin[hidden], .back-name[hidden] { display: none; }
+.back-bottom { display: flex; flex-direction: column; min-width: 0; }
 .back-bio {
-  font-size: clamp(11px, 1.3vw, 17px);
-  font-size: clamp(11px, 2.7cqw, 17px);
-  line-height: 1.5;
-  color: var(--text);
-  padding-left: 10px;
-  border-left: 2px solid var(--cyan);
+  margin: 0 0 1.66cqw; max-width: 70cqw;
+  font-size: 2.49cqw; line-height: 1.42; letter-spacing: 0.02em; color: #e4e9ff;
+  text-shadow: 0 0.09cqw 1.1cqw rgba(0, 4, 16, 0.8);
   overflow-wrap: anywhere;
 }
 .back-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  gap: clamp(4px, 1cqw, 10px) clamp(6px, 1.5cqw, 12px);
-  font-size: 11px;
-  font-size: clamp(10px, 1.9cqw, 12px);
-  color: var(--muted);
-  letter-spacing: 0.5px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 1.1cqw 1.29cqw;
+  font-size: 1.24cqw; color: #a6b2dd; letter-spacing: 0.02em;
 }
 .back-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  text-transform: lowercase;
-  letter-spacing: 0.5px;
+  display: inline-flex; align-items: center; gap: 0.65cqw;
+  padding: 0.28cqw 1.1cqw 0.28cqw 0.92cqw;
+  border-radius: 999px; border: 0.09cqw solid rgba(140, 160, 255, 0.34);
+  font-size: 1.2cqw; letter-spacing: 0.04em; color: #b7c2ea;
 }
-.back-status.is-active { color: var(--active); border-color: rgba(74, 222, 128, 0.4); background: rgba(74, 222, 128, 0.08); }
-.back-status.is-dormant { color: var(--dormant); border-color: rgba(240, 178, 74, 0.4); background: rgba(240, 178, 74, 0.08); }
-.back-status.is-absent { color: var(--absent); border-color: rgba(138, 143, 168, 0.4); background: rgba(138, 143, 168, 0.08); }
+.back-status .dot { width: 0.74cqw; height: 0.74cqw; }
+.back-status.is-active { color: #4ade80; border-color: rgba(74, 222, 128, 0.42); background: rgba(74, 222, 128, 0.09); }
+.back-status.is-active .dot { box-shadow: 0 0 0.74cqw rgba(74, 222, 128, 0.7); }
+.back-status.is-dormant { color: var(--dormant, #f0b24a); border-color: rgba(240, 178, 74, 0.42); background: rgba(240, 178, 74, 0.09); }
+.back-status.is-absent { color: var(--absent, #8a8fa8); border-color: rgba(138, 143, 168, 0.42); background: rgba(138, 143, 168, 0.09); }
 .back-ack {
-  color: #c9ccff;
-  white-space: nowrap;
+  display: inline-block; padding: 0.28cqw 1.01cqw; border-radius: 999px;
+  border: 0.09cqw solid rgba(140, 160, 255, 0.34);
+  color: #c9d2ff; font-size: 1.2cqw; letter-spacing: 0.06em; white-space: nowrap;
 }
-.back-vitness {
-  flex-basis: 100%;
-  overflow-wrap: anywhere;
-}
-
-/* 窄手機：背面簡證收緊，內容不超出卡面 */
-@media (max-width: 420px) {
-  .card-face--back {
-    padding: 11px 13px;
-    gap: 5px;
-  }
-  .back-top {
-    font-size: 9px;
-    letter-spacing: 1.2px;
-  }
-  .back-label { display: none; }
-  .back-name { font-size: 22px; }
-  .back-latin {
-    font-size: 10px;
-    letter-spacing: 1.2px;
-  }
-  .back-bottom { gap: 5px; }
-  .back-bio {
-    font-size: 11px;   /* 同上面 clamp 下限一致（2.7cqw 喺窄卡低過 11px） */
-    padding-left: 7px;
-  }
-  .back-meta {
-    font-size: 9px;
-    gap: 3px 6px;
-  }
-  .back-status { padding: 1px 6px; }
-  /* 窄卡：換 F 疏版等深線（線少、線粗少少、marker 放大），唔好太密太花 */
-  .back-fx > .back-fx__contours {
-    background-image: url("back-f-m.svg");
-  }
-  body[data-back="e"] .back-fx > .back-fx__contours {
-    background-image: url("back-contours-e-m.svg");
-  }
-  body[data-back="d"] .back-fx > .back-fx__contours {
-    background-image: url("back-contours-m.svg");
-  }
-}
+.back-vitness { color: #a9b4e0; overflow-wrap: anywhere; }
 
 /* ---------- 詳細 ---------- */
 .profile-detail {
@@ -1142,4 +1001,6 @@ body[data-back="b"] .back-vmark {
   .card-scene.is-sweeping .card-sheen { animation: none; }
   .card-fx { display: none; }
   .vf-fx__beam { animation: none; }
+  .bfx .fx-net, .bfx .net-drift, .bfx .ct-wrap, .bfx .fx-net .nd, .bfx .fx-net .hl,
+  .bfx .fx-net .spark path, .bfx .fx-net .edge line, .bfx .beacon::before { animation: none !important; }
 }
