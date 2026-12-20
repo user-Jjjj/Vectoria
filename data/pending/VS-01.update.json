@@ -1,0 +1,9 @@
+{
+  "update_of": "VS-01",
+  "year": 26,
+  "changed": ["page.email"],
+  "page": {
+    "email": "ci-test@example.com"
+  },
+  "meta": { "github": "" }
+}
