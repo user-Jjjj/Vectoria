@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 · Vectoria</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="stylesheet" href="assets/style.css">
+  <!-- 404 只用 style.css 的變數＋少量版面（GitHub Pages 會喺任何唔存在的路徑出呢一頁） -->
+  <style>
+    .page-404 {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(47, 69, 216, 0.3), transparent 55%),
+        radial-gradient(circle at 88% 100%, rgba(123, 69, 232, 0.28), transparent 55%),
+        var(--bg);
+    }
+    .notfound {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 56px 24px 96px;
+      text-align: center;
+    }
+    .notfound-code {
+      margin: 0;
+      font-size: clamp(72px, 18vw, 132px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: 8px;
+      color: transparent;
+      background: linear-gradient(180deg, var(--cyan) 0%, var(--indigo) 70%, var(--violet) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+    .notfound-title {
+      margin: 6px 0 0;
+      font-size: clamp(20px, 4.4vw, 28px);
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #ffffff;
+    }
+    .notfound-title-en {
+      margin: 0;
+      font-size: clamp(14px, 3vw, 17px);
+      letter-spacing: 0.02em;
+      color: #c9ccff;
+    }
+    .notfound-note {
+      margin: 10px 0 0;
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+    .notfound-note-en {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.7;
+      letter-spacing: 0.01em;
+      color: var(--muted);
+    }
+    .notfound-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 22px;
+    }
+    .notfound-btn {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 10px 20px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(47, 69, 216, 0.16), rgba(123, 69, 232, 0.1));
+      color: var(--text);
+      font-size: 14px;
+      text-decoration: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .notfound-btn small {
+      font-size: 11.5px;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+    }
+    .notfound-btn:hover,
+    .notfound-btn:focus-visible {
+      border-color: var(--indigo);
+      background: linear-gradient(180deg, rgba(47, 69, 216, 0.3), rgba(123, 69, 232, 0.2));
+      outline: none;
+    }
+    .notfound-btn:hover small,
+    .notfound-btn:focus-visible small { color: #c9ccff; }
+    .notfound-btn:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+  </style>
+</head>
+<body class="page-404">
+  <header class="site-header">
+    <a class="brand" href="./" title="Vectoria 首頁">
+      <span class="brand-v">V</span><span class="brand-word">ECTORIA</span>
+    </a>
+  </header>
+
+  <main class="notfound">
+    <p class="notfound-code" aria-hidden="true">404</p>
+    <h1 class="notfound-title">這個座標不存在</h1>
+    <p class="notfound-title-en" lang="en">This coordinate doesn’t exist.</p>
+    <p class="notfound-note">這片向量海洋裡沒有這個位置。座標可能被改過，或者從來沒有被寫下來。</p>
+    <p class="notfound-note-en" lang="en">There is no such position in this Vector Sea — maybe the coordinate moved, or it was never written down.</p>
+    <nav class="notfound-links" aria-label="去哪裡">
+      <a class="notfound-btn" href="./vbook/">回 V-book <small lang="en">V-book</small></a>
+      <a class="notfound-btn" href="./">回首頁 <small lang="en">Home</small></a>
+    </nav>
+  </main>
+</body>
+</html>

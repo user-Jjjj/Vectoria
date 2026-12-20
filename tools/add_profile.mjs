@@ -12,9 +12,12 @@
      2. year：登記日（今日）年份的後兩位（schema v0.3：「year 跟登記時間」2026 → 26、2027 → 27）
      3. 寫 data/profiles/VS-15.json（pending 的 card／page ＋ vectoria_id／year／meta.registered_date／meta.github／meta.status_updated）
      4. 搬 pending 圖 → data/photos/VS-15.<ext>，card.photo 改做 data/photos/VS-15.<ext>
-     5. data/index.json 加一條（對齊現有 3 條的欄位與順序）
-     6. 由 vbook/VS-14/index.html 做 template 生成 vbook/VS-15/index.html（靜態後備值照 JSON 填）
-     7. 刪 pending JSON ＋ pending 圖
+     5. 造 data/photos/face-VS-15.png（由 VS-15.<ext> 縮到最長邊 600px；macOS 用 sips，
+        冇 sips（CI ubuntu）或 sips 失敗 → 直接 copy 唔縮）。face-VS-15.png 已經存在就唔覆蓋
+        （新證一定冇；保留人手整好的面相比 script 壓縮圖重要）。dry-run 唔寫檔。
+     6. data/index.json 加一條（對齊現有 3 條的欄位與順序）
+     7. 由 vbook/VS-14/index.html 做 template 生成 vbook/VS-15/index.html（靜態後備值照 JSON 填）
+     8. 刪 pending JSON ＋ pending 圖
    Idempotent：成功跑完 pending 已刪 → 再跑一次乜都唔做（exit 0）。
    若上次中途失敗（profile 已寫、pending 未刪）：憑 card／page 內容認出已匯入的那個 ID，只補做清理，唔會再佔一個新號。
    無依賴，Node 18+（ESM）。 */
@@ -25,6 +28,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve, extname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 /* repo root = 這個檔的上一層（tools/..），所以由邊個 cwd 跑都得 */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,8 +38,12 @@ const PHOTOS_DIR = join(ROOT, 'data', 'photos');
 const INDEX_FILE = join(ROOT, 'data', 'index.json');
 const VBOOK_DIR = join(ROOT, 'vbook');
 const TEMPLATE_ID = 'VS-14';
+/* 站台絕對 URL（GitHub Pages project site）；profile 頁的 og:url／og:image 用 */
+const SITE_URL = 'https://user-jjjj.github.io/Vectoria/';
 const TEMPLATE_FILE = join(VBOOK_DIR, TEMPLATE_ID, 'index.html');
 const PHOTO_EXTS = ['.png', '.jpg', '.jpeg'];
+/* face-VS-XX.png（V-book 頭像／證卡面）：最長邊縮到 600px */
+const FACE_MAX = 600;
 const STATUSES = ['active', 'dormant', 'absent'];
 const ACK_STATES = { self: 'self', proxy: 'proxy', none: 'none' };
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -96,6 +104,20 @@ function sealLayout(name) {
     fs = Math.max(FS_MIN, (TARGET - ls * gaps) / units);
   }
   return { text, fontSize: fs.toFixed(2), letterSpacing: ls.toFixed(2) };
+}
+
+/* 造 face：由 srcAbs（正式相）→ faceAbs（data/photos/face-<ID>.png）。
+   macOS 用 sips -Z 600；冇 sips（CI ubuntu）或 sips 失敗（唔係圖／權限…）→ copy 原圖（唔縮）。
+   回傳 'resized'｜'copied'；失敗（連 copy 都失敗）會 throw。 */
+function makeFace(srcAbs, faceAbs) {
+  try {
+    execFileSync('sips', ['-Z', String(FACE_MAX), srcAbs, '--out', faceAbs], { stdio: 'pipe' });
+    if (existsSync(faceAbs) && statSync(faceAbs).size > 0) return 'resized';
+  } catch (err) {
+    /* sips 唔存在（ENOENT）或執行失敗 → 下面 copy */
+  }
+  copyFileSync(srcAbs, faceAbs);
+  return 'copied';
 }
 
 function idNumber(id) {
@@ -278,7 +300,7 @@ function validatePending(pending, label) {
 }
 
 /* ---------- 生成 vbook/VS-15/index.html（由 VS-14 做 template） ---------- */
-function fillTemplate(tpl, profile) {
+function fillTemplate(tpl, profile, opts) {
   const id = profile.vectoria_id;
   const year = profile.year;
   const card = profile.card || {};
@@ -307,7 +329,9 @@ function fillTemplate(tpl, profile) {
      profile.js 載入後都係同一條鏈（face → card.photo → is-missing） */
   const faceRel = 'data/photos/face-' + id + '.png';
   const faceSrc = '../../' + faceRel;
-  const cardPhotoSrc = existsSync(join(ROOT, faceRel)) ? faceSrc : photoSrc;
+  /* faceWillExist：add_profile 新匯入會即場造 face（仲未寫落 disk，所以由 caller 講） */
+  const faceThere = existsSync(join(ROOT, faceRel)) || !!(opts && opts.faceWillExist);
+  const cardPhotoSrc = faceThere ? faceSrc : photoSrc;
   /* 正面 v4 卡面資料（同 profile.js applyFront() 同一套規矩） */
   /* VITNESS 名：zh ＋ latin 一齊出（同 profile.js joinNameParts() 一樣：缺一個出一個；兩個一樣唔重複） */
   const frontVitnessName = (vt.zh && vt.latin && vt.zh.toLowerCase() !== vt.latin.toLowerCase())
@@ -393,6 +417,13 @@ function fillTemplate(tpl, profile) {
   }
 
   field('title', /<title>[^<]*<\/title>/, () => '<title>' + escapeHtml(title) + '</title>');
+  /* meta description／og:*（分享預覽）：跟該證 — title 同 <title> 一樣，description = page.claim.text（bio） */
+  const ogDesc = clean(claim.text) || title;
+  field('meta description', /(<meta name="description" content=")[^"]*(")/, (m, a, b) => a + escapeHtml(ogDesc) + b);
+  field('og:title', /(<meta property="og:title" content=")[^"]*(")/, (m, a, b) => a + escapeHtml(title) + b);
+  field('og:description', /(<meta property="og:description" content=")[^"]*(")/, (m, a, b) => a + escapeHtml(ogDesc) + b);
+  field('og:url', /(<meta property="og:url" content=")[^"]*(")/, (m, a, b) => a + escapeHtml(SITE_URL + 'vbook/' + id + '/') + b);
+  field('og:image', /(<meta property="og:image" content=")[^"]*(")/, (m, a, b) => a + escapeHtml(SITE_URL + 'assets/icon.png') + b);
   field('card-photo src', /(<img class="card-photo" id="card-photo"\s+src=")[^"]*(")/, (m, a, b) => a + escapeHtml(cardPhotoSrc) + b);
   field('card-photo alt', /(<img class="card-photo"[\s\S]*?\salt=")[^"]*(")/, (m, a, b) => a + escapeHtml(alt) + b);
   field('edit-link href', /(href="\.\.\/\.\.\/edit\/\?id=)[^"]*(")/, (m, a, b) => a + escapeHtml(id) + b);
@@ -651,9 +682,13 @@ function main() {
     /* index 新條目：同 profile 同步（bio／vitness object／status／relation／origin_model／name…） */
     const indexEntry = indexEntryOf(profile);
 
+    const faceRel = 'data/photos/face-' + id + '.png';
+    const faceAbs = join(ROOT, faceRel);
+    /* face 已存在就唔覆蓋（可能係人手整好的）；否則匯入時造（sips 縮圖／copy） */
+    const faceExists = existsSync(faceAbs);
     let html;
     try {
-      html = fillTemplate(template, profile);
+      html = fillTemplate(template, profile, { faceWillExist: true });
     } catch (err) {
       console.error('✗ 生成 HTML 失敗：' + err.message);
       console.error('→ 跳過 ' + file + '（未寫任何檔，pending 檔保留）');
@@ -666,6 +701,9 @@ function main() {
       : '（pending 自帶 vectoria_id）') + '　year：' + year + '（登記日 ' + today + '）');
     console.log((DRY_RUN ? '  [dry-run] 會寫 ' : '  寫 ') + profileRel + '（card.photo → ' + destPhotoRel + '）');
     console.log((DRY_RUN ? '  [dry-run] 會搬 ' : '  搬 ') + pendingPhotoRel + ' → ' + destPhotoRel);
+    console.log((DRY_RUN ? '  [dry-run] ' : '  ') + (faceExists
+      ? 'face-' + id + '.png 已存在 — 唔覆蓋（保留現有 ' + faceRel + '）'
+      : (DRY_RUN ? '會造 ' : '造 ') + faceRel + '（由 ' + destPhotoRel + ' 縮到最長邊 ' + FACE_MAX + 'px；冇 sips 就 copy）'));
     console.log((DRY_RUN ? '  [dry-run] 會加 ' : '  加 ') + 'data/index.json 一條：' + JSON.stringify(indexEntry));
     console.log((DRY_RUN ? '  [dry-run] 會生成 ' : '  生成 ') + vbookRel + '（template：vbook/' + TEMPLATE_ID + '/index.html）');
     console.log((DRY_RUN ? '  [dry-run] 會刪 ' : '  刪 ') + 'data/pending/' + file + ' ＋ ' + pendingPhotoRel);
@@ -679,6 +717,8 @@ function main() {
     }
 
     try {
+      /* face 先造（由 pending 相，內容同 destPhoto 一樣）：萬一失敗就未寫過任何檔，pending 保留 */
+      if (!faceExists) makeFace(pendingPhotoAbs, faceAbs);
       writeFileSync(profileAbs, JSON.stringify(profile, null, 2), 'utf8');
       copyFileSync(pendingPhotoAbs, destPhotoAbs);
       index.profiles.push(indexEntry);
@@ -695,7 +735,7 @@ function main() {
 
     existing.push({ file: id + '.json', data: profile });
     if (autoId) nextNum += 1;
-    console.log('✓ ' + id + ' 完成：' + profileRel + '、' + destPhotoRel + '、' + vbookRel);
+    console.log('✓ ' + id + ' 完成：' + profileRel + '、' + destPhotoRel + '、' + (faceExists ? '' : faceRel + '、') + vbookRel);
   }
 
   if (failed) {

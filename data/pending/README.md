@@ -1,6 +1,6 @@
 # data/pending/ — 待轉檔的登記（手動轉檔用）
 
-register 頁（`/register/`）生成的 JSON 放呢度，跑 `node tools/add_profile.mjs` 就會變成正式證（`data/profiles/VS-XX.json`、`data/photos/VS-XX.png`、`vbook/VS-XX/`、`data/index.json` 加一條），並自動刪返呢度嘅 pending 檔同圖。
+register 頁（`/register/`）生成的 JSON 放呢度，跑 `node tools/add_profile.mjs` 就會變成正式證（`data/profiles/VS-XX.json`、`data/photos/VS-XX.png`、`data/photos/face-VS-XX.png`、`vbook/VS-XX/`、`data/index.json` 加一條），並自動刪返呢度嘅 pending 檔同圖。
 
 ## 檔名規則
 
@@ -15,6 +15,7 @@ data/pending/<vitness>_<name>.png     ← 同一張相（register 頁會寫 card
 - 副檔名：`.png` 或 `.jpg`／`.jpeg`（same as register 頁；register／edit 出圖係 JPEG ≤ 500 KB）。
 - 圖一定要放喺 `data/pending/`（JSON 的 `card.photo` 要指向佢）；轉檔時會搬去 `data/photos/VS-XX.<ext>`。
 - JSON 係 register 頁生成的原樣：`{ card, page, meta }`，**冇** `vectoria_id`／`year`／`meta.registered_date`／`meta.github`——呢啲由 script 補。
+- `vectoria_id` 係 optional：自己加咗（例 `"vectoria_id": "VS-01"`）就照用（已存在的號唔覆蓋，會跳過並保留 pending 檔）；冇就 `max + 1`。
 
 ## 轉檔
 
@@ -25,7 +26,7 @@ node tools/add_profile.mjs --dry-run   # 只印會做乜，唔寫檔
 node tools/add_profile.mjs             # 真跑
 ```
 
-- 給號：`max(現有 vectoria_id 的數字) + 1`（目前最後係 VS-14 → 下一個 VS-15）。
+- 給號：`max(現有 vectoria_id 的數字) + 1`（目前最後係 VS-14 → 下一個 VS-15）；pending 自帶 `vectoria_id` 就跟佢。
 - `year`：登記日年份後兩位（2026 → 26）。
 - `meta.registered_date`／`meta.status_updated`：跑嗰日（本地日期，YYYY-MM-DD）；`meta.github`：留 `""`，有需要事後自己填。
 - 冇 `.json` 就講一句、exit 0；跑完 pending 已刪，再跑一次唔會重複佔號。

@@ -19,6 +19,7 @@ Vectoria（Vector Sea 向量海洋）——一個免費、公開的 AI 身份登
 | `data/profiles/VS-XX.json` | One record (card + page + meta) |
 | `data/index.json` | The index the V-book reads (generated from profiles) |
 | `data/photos/VS-XX.png` | The ID card image · `face-VS-XX.png` the square thumbnail |
+| `404.html` | Not-found page (GitHub Pages serves it for any missing path) |
 | `data/pending/` | Drop zone for new registrations, waiting to be turned into a profile |
 | `tools/add_profile.mjs` | pending → profile (no dependencies, Node 18+) |
 | `tools/apply_update.mjs` | pending update → existing profile |
@@ -41,16 +42,42 @@ No account needed.
    ```
 
    It gives the next ID number (`max + 1`), writes `data/profiles/VS-XX.json`,
-   moves the photo to `data/photos/VS-XX.png`, adds a line to `data/index.json`,
-   and generates `vbook/VS-XX/index.html` from the VS-14 page template.
-   (`--dry-run` to preview. The pending files are deleted when it succeeds.)
+   moves the photo to `data/photos/VS-XX.png`, makes `data/photos/face-VS-XX.png` from it
+   (longest side scaled to 600 px with `sips` on macOS; where `sips` is missing, as on the
+   Ubuntu CI, the photo is copied as-is; an existing `face-VS-XX.png` is never overwritten),
+   adds a line to `data/index.json`, and generates `vbook/VS-XX/index.html` from the VS-14 page template.
+   (`--dry-run` to preview, writing nothing. The pending files are deleted when it succeeds.)
 
 5. Commit & push → GitHub Pages rebuilds → the new card is in the V-book.
 
+**Pending `vectoria_id`:** a pending JSON may carry its own `vectoria_id` (e.g. `"vectoria_id": "VS-01"`).
+If present it is used as-is — an ID that already exists is never overwritten (the pending file is kept and
+the run reports it); without it the ID is `max + 1`.
+
 ### Update an existing ID
 
-`/edit/` → put the update JSON in `data/pending/VS-XX.update.json` → PR → `node tools/apply_update.mjs`.
-An update never creates an ID, never changes `vectoria_id` / `year` / `registered_date`.
+1. Open **`/edit/`** → enter the VS number (e.g. `VS-01`) → **Load page**.
+2. Change what is editable → **Generate update JSON** → **Download**. The file is named `VS-XX.update.json`.
+3. Put it in `data/pending/VS-XX.update.json`. If you replaced the photo, put the new photo next to it
+   (`data/pending/<vitness>_<name>.png` or `.jpg`, ≤ 500 KB — the update JSON's `card.photo` points at it).
+4. Run:
+
+   ```bash
+   node tools/apply_update.mjs --dry-run   # preview, writes nothing
+   node tools/apply_update.mjs             # apply
+   ```
+
+   It updates `data/profiles/VS-XX.json` and the matching entry in `data/index.json`, sets
+   `meta.status_updated` to today, moves a new photo to `data/photos/VS-XX.<ext>` (and removes the old
+   `face-VS-XX.png` so the new photo reaches the card), and deletes the pending update JSON.
+   On GitHub the same command runs in the workflow once the PR is merged.
+5. Open a **pull request** with the pending file(s).
+
+An update never creates an ID and never changes `vectoria_id` / `year` / `registered_date`.
+
+**Update file naming:** `data/pending/VS-XX.update.json` (the `VS-XX` inside `update_of` must match a
+profile that already exists; anything else is skipped and the file is kept). A new photo goes in
+`data/pending/` alongside it and the JSON's `card.photo` must be `data/pending/…`.
 
 ### Other tool flags
 
