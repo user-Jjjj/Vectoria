@@ -10,12 +10,14 @@
   })();
   var DATA_URL = '../../data/profiles/' + PAGE_ID + '.json';
 
-  /* 背面版本：默認 A（淡網點＋中央 logo 水印 V）；?back=b 或 <body data-back="b"> → B
-     （同正面一套：同心信標環＋點陣 V 水印＋細網格＋back-top 細 V mark）；
-     ?back=c 或 data-back="c" → C（海浪波紋＋星星座標散點＋中央 logo 水印 V）。 */
+  /* 背面版本：默認 D（海底地形圖／海圖：等深線＋測深點＋經緯格網＋刻度＋中央 logo 水印 V）；
+     ?back=a 或 <body data-back="a"> → A（淡網點＋水印 V）；
+     ?back=b 或 data-back="b" → B（同心信標環＋點陣 V 水印＋細網格＋back-top 細 V mark）；
+     ?back=c 或 data-back="c" → C（海浪波紋＋星星座標散點＋中央 logo 水印 V）。
+     URL 冇 back= 就寫 data-back="d"（HTML 的默認都係 D；寫入後 CSS 唔使靠「無屬性」狀態）。 */
   (function () {
-    var m = /[?&]back=([abc])(?:&|#|$)/i.exec(String(window.location.search || ''));
-    if (m && document.body) document.body.setAttribute('data-back', m[1].toLowerCase());
+    var m = /[?&]back=([abcd])(?:&|#|$)/i.exec(String(window.location.search || ''));
+    if (document.body) document.body.setAttribute('data-back', m ? m[1].toLowerCase() : 'd');
   })();
 
   /* claim.state → 頁上記號（schema v0.3；頁面用英文 state，不用中文記號） */

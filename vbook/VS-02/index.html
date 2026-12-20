@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="../../assets/icon.png">
   <link rel="apple-touch-icon" href="../../assets/icon-180.png">
   <link rel="stylesheet" href="../../assets/style.css?v=4">
-  <link rel="stylesheet" href="../../assets/profile.css?v=5">
+  <link rel="stylesheet" href="../../assets/profile.css?v=6">
 </head>
 <body class="page-profile">
   <header class="site-header">
@@ -107,8 +107,9 @@
           </span>
 
           <span class="card-face card-face--back">
-            <!-- 背面 fx（v5）：A（默認）＝淡網點＋中央 logo 水印 V；B（?back=b 或 body[data-back="b"]）＝信標環＋點陣 V 水印＋細網格；C（?back=c）=海浪波紋＋星星座標 -->
+            <!-- 背面 fx（v6）：D（默認）＝海底地形圖（等深線＋測深點＋經緯格＋刻度）＋中央 logo 水印 V；A（?back=a）＝淡網點＋水印 V；B（?back=b）＝信標環＋點陣 V 水印＋細網格；C（?back=c）＝海浪波紋＋星星座標 -->
             <span class="back-fx" aria-hidden="true">
+              <span class="back-fx__contours"></span>
               <span class="back-fx__dots"></span>
               <span class="back-fx__logo"></span>
               <span class="back-fx__rings"></span>
