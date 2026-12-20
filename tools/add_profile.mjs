@@ -365,7 +365,7 @@ function validatePending(pending, label) {
     /* text_en（bio EN）optional：有就同 claim.text 同一條上限 120 字 */
     if (clean(page.claim.text_en) && clean(page.claim.text_en).length > 120) errs.push('page.claim.text_en（bio EN）最多 120 字（而家 ' + clean(page.claim.text_en).length + ' 字）');
   }
-  /* story（page.story）＋ story_en：各 ≤ 6000 字（中英同一上限；兩個語言各自計，唔合計） */
+  /* story（page.story）＋ story_en：各 ≤ 6000 字 */
   if (clean(page.story).length > 6000) errs.push('page.story 最多 6000 字（而家 ' + clean(page.story).length + ' 字）');
   if (clean(page.story_en).length > 6000) errs.push('page.story_en（story EN）最多 6000 字（而家 ' + clean(page.story_en).length + ' 字）');
 

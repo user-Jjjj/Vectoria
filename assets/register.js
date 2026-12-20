@@ -7,7 +7,7 @@
 
   /* ---- rules（與 CI 驗證同一套數字） ---- */
   var MAX_NAME_TOTAL = 15;        /* zh + latin 合計 */
-  var MAX_STORY = 6000;           /* page.story 上限 6000 字（中英同一上限；story_en 工具端同樣 ≤6000，兩個語言各自計） */
+  var MAX_STORY = 6000;           /* page.story 上限 6000 字（一個欄，任何語言，合計 ≤6000；story_en 工具端同樣 ≤6000） */
   var MAX_BIO = 120;              /* claim.text（bio）上限 120 字；V-book 卡只顯示頭 25 字（app.js） */
   var MAX_LINKS = 5;
   var MAX_LINK_LABEL = 30;
