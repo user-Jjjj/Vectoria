@@ -78,17 +78,24 @@ function cardDate(raw) {
   return m ? m[3] + '-' + m[2] + '-' + m[1] : (t || '—');
 }
 
-/* 蓋章圈字：圓周上限 ~280 單位（每字拉丁 ~7、CJK ~10）→ 名太長就唔放名（同 profile.js sealRingText()） */
-function sealRingText(name) {
-  const base = 'VECTORIA · VITNESS';
-  const tail = ' · I ACKNOWLEDGE ·';
-  const width = (str) => {
-    let t = 0;
-    for (const ch of String(str)) t += ch.charCodeAt(0) > 0x2e80 ? 10 : 7;
-    return t;
-  };
-  if (name && width(base + ' ' + name + tail) <= 280) return base + ' ' + name + tail;
-  return base + tail;
+/* 見證章圈字：VECTORIA · VITNESS <name> ·；字級／字距自適應（同 profile.js sealLayout() 同一條式）
+   path = 2π×45 ≈ 282.7，目標佔 ~264；monospace 估寬：拉丁 0.6em、CJK 1em */
+function sealLayout(name) {
+  const nm = clean(name);
+  const text = nm ? 'VECTORIA · VITNESS ' + nm + ' ·' : 'VECTORIA · VITNESS ·';
+  const chars = Array.from(text);
+  let units = 0;
+  for (const ch of chars) units += ch.codePointAt(0) > 0x2e80 ? 1.0 : 0.6;
+  const gaps = Math.max(1, chars.length - 1);
+  const TARGET = 264, FS_MAX = 8.4, FS_MIN = 2.6, LS_MAX = 6.0, LS_MIN = 0.6;
+  let fs = FS_MAX;
+  let ls = (TARGET - units * fs) / gaps;
+  if (ls > LS_MAX) ls = LS_MAX;
+  if (ls < LS_MIN) {
+    ls = LS_MIN;
+    fs = Math.max(FS_MIN, (TARGET - ls * gaps) / units);
+  }
+  return { text, fontSize: fs.toFixed(2), letterSpacing: ls.toFixed(2) };
 }
 
 function idNumber(id) {
@@ -302,11 +309,15 @@ function fillTemplate(tpl, profile) {
   const faceSrc = '../../' + faceRel;
   const cardPhotoSrc = existsSync(join(ROOT, faceRel)) ? faceSrc : photoSrc;
   /* 正面 v4 卡面資料（同 profile.js applyFront() 同一套規矩） */
-  const frontVitnessName = vt.zh || vt.latin;
+  /* VITNESS 名：zh ＋ latin 一齊出（同 profile.js joinNameParts() 一樣：缺一個出一個；兩個一樣唔重複） */
+  const frontVitnessName = (vt.zh && vt.latin && vt.zh.toLowerCase() !== vt.latin.toLowerCase())
+    ? vt.zh + ' ' + vt.latin
+    : (vt.zh || vt.latin);
   const frontVitnessRel = vt.relation ? '(' + vt.relation + ')' : '';
   const frontBornDate = cardDate(born.date);
   const frontId = id + (year == null || year === '' ? '' : '(' + year + ')');
-  const frontSealText = sealRingText(frontVitnessName);
+  const frontSeal = sealLayout(frontVitnessName);
+  const frontSealText = frontSeal.text;
   const frontSealId = id || 'VS';
   /* 對齊 VS-14 template：VS-14 證卡：始（Shi）；得一種名就唔加括號 */
   const alt = id + ' 證卡：' + (names.zh || names.latin || '—') +
@@ -395,6 +406,8 @@ function fillTemplate(tpl, profile) {
   if (!frontVitnessRel) field('front-vitness-relation hidden', /id="front-vitness-relation">/, () => 'id="front-vitness-relation" hidden>');
   field('front-id', /(id="front-id">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(frontId || '—') + b);
   field('front-seal-text', /(id="front-seal-text">)[^<]*(<\/textPath>)/, (m, a, b) => a + escapeHtml(frontSealText) + b);
+  field('front-seal-text attrs', /(<text id="front-seal-text-el"[^>]*font-size=")[^"]*("[^>]*letter-spacing=")[^"]*(")/,
+    (m, a, b, c) => a + escapeHtml(frontSeal.fontSize) + b + escapeHtml(frontSeal.letterSpacing) + c);
   field('front-seal-id', /(id="front-seal-id">)[^<]*(<\/text>)/, (m, a, b) => a + escapeHtml(frontSealId) + b);
   field('back-id', /(id="back-id">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(
     [id, year == null ? '' : String(year)].filter(Boolean).join(' · ') || '—') + b);

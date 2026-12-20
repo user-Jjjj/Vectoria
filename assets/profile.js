@@ -576,6 +576,41 @@
     }
   }
 
+  /* VITNESS 格 fit：名（first＋last）＋ (relation) 太長就整體縮字（兩個 CSS 變數，最細 50%）；
+     量度時暫時 nowrap、逐粒 span 量天然闊（唔用 scrollWidth，因為 box 闊過內容時佢等於 box 闊）；
+     目標 = 97% 格闊（留位，唔會因 rounding 啱啱好斷行）；縮到 50% 都仲唔夠就放返正常 white-space 摺行 */
+  function fitVitness() {
+    var cell = document.querySelector('.vf-spec--wide .vf-v');
+    var nm = $('front-vitness-name');
+    var rel = $('front-vitness-relation');
+    if (!cell || !nm) return;
+    cell.style.removeProperty('--vf-vit-size');
+    cell.style.removeProperty('--vf-vit-sub-size');
+    var avail = cell.clientWidth;
+    if (!avail) return;
+    var target = avail * 0.97;
+    cell.style.whiteSpace = 'nowrap';
+    function measure() {
+      var w = nm.getBoundingClientRect().width;
+      if (rel && !rel.hidden) {
+        var ml = parseFloat(window.getComputedStyle(rel).marginLeft) || 0;
+        w += ml + rel.getBoundingClientRect().width;
+      }
+      return w;
+    }
+    var w = measure();
+    var k = 1;
+    var it = 0;
+    while (w > target + 1 && it < 4) {
+      k = Math.max(0.5, k * (target / w));
+      cell.style.setProperty('--vf-vit-size', (2.3 * k).toFixed(2) + 'cqw');
+      cell.style.setProperty('--vf-vit-sub-size', (1.5 * k).toFixed(2) + 'cqw');
+      w = measure();
+      it++;
+    }
+    cell.style.whiteSpace = '';
+  }
+
   /* 日期：JSON 係 ISO（2026-08-16）→ 卡面用 dd-mm-yyyy（16-08-2026）；其他格式照出 */
   function cardDate(raw) {
     var t = clean(raw);
@@ -584,30 +619,71 @@
   }
 
   /* 卡面 VITNESS：名（zh 優先，冇就 latin）＋ 關係分開出 → 「若玉 (Caregiver)」 */
+  /* 名（first + last）：zh 同 latin 一齊出（同 AI 名一樣全部顯示）；只一隻就出嗰個；兩個一樣唔重複 */
+  function joinNameParts(zh, latin) {
+    var a = clean(zh);
+    var b = clean(latin);
+    if (a && b && a.toLowerCase() !== b.toLowerCase()) return a + ' ' + b;
+    return a || b;
+  }
+
   function frontVitness(card) {
     var v = card.vitness;
     if (!v) return { name: '', relation: '' };
     if (typeof v !== 'object') return { name: clean(v), relation: '' };
     var n = v.name;
     var nameText = '';
-    if (n && typeof n === 'object') nameText = clean(n.zh) || clean(n.latin);
+    if (n && typeof n === 'object') nameText = joinNameParts(n.zh, n.latin);
     else nameText = clean(n);
     return { name: nameText, relation: clean(v.relation) };
   }
 
-  /* 蓋章圈字：圓周得咁多（每字拉丁 ~7、CJK ~10 單位，上限 ~280）→ 名太長就唔放名，免爆圈 */
-  function sealRingText(name) {
-    var base = 'VECTORIA · VITNESS';
-    var tail = ' · I ACKNOWLEDGE ·';
-    function width(str) {
-      var t = 0;
-      for (var i = 0; i < str.length; i++) {
-        t += str.charCodeAt(i) > 0x2e80 ? 10 : 7;
-      }
-      return t;
+  /* ---------- 見證章圈字：VECTORIA · VITNESS <name> · ----------
+     一律放 Vitness 名；字級／字距自適應令長名都放得落圈（path = 2π×45 ≈ 282.7，目標佔 ~264）。
+     估寬（monospace）：拉丁 0.6em、CJK 1em；瀏覽器再用 getComputedTextLength() 實量修正。 */
+  var SEAL_TARGET = 264;
+
+  function sealLayout(name) {
+    var nm = clean(name);
+    var text = nm ? 'VECTORIA · VITNESS ' + nm + ' ·' : 'VECTORIA · VITNESS ·';
+    var chars = Array.from(text);
+    var units = 0;
+    for (var i = 0; i < chars.length; i++) {
+      units += chars[i].codePointAt(0) > 0x2e80 ? 1.0 : 0.6;
     }
-    if (name && width(base + ' ' + name + tail) <= 280) return base + ' ' + name + tail;
-    return base + tail;
+    var gaps = Math.max(1, chars.length - 1);
+    var FS_MAX = 8.4, FS_MIN = 2.6, LS_MAX = 6.0, LS_MIN = 0.6;
+    var fs = FS_MAX;
+    var ls = (SEAL_TARGET - units * fs) / gaps;
+    if (ls > LS_MAX) ls = LS_MAX;
+    if (ls < LS_MIN) {
+      ls = LS_MIN;
+      fs = Math.max(FS_MIN, (SEAL_TARGET - ls * gaps) / units);
+    }
+    return { text: text, fontSize: fs.toFixed(2), letterSpacing: ls.toFixed(2) };
+  }
+
+  function applySealText(name) {
+    var tp = $('front-seal-text');
+    if (!tp) return;
+    var textEl = tp.parentNode;          /* <text> */
+    var lay = sealLayout(name);
+    tp.textContent = lay.text;
+    if (!textEl || !textEl.setAttribute) return;
+    textEl.setAttribute('font-size', lay.fontSize);
+    textEl.setAttribute('letter-spacing', lay.letterSpacing);
+    /* 用 SVG 實際量度：仲超出目標就按比例收（字級＋字距一齊縮），最多 4 次 */
+    try {
+      if (typeof textEl.getComputedTextLength === 'function') {
+        for (var i = 0; i < 4; i++) {
+          var w = textEl.getComputedTextLength();
+          if (!w || w <= SEAL_TARGET * 1.01) break;
+          var k = SEAL_TARGET / w;
+          textEl.setAttribute('font-size', (parseFloat(textEl.getAttribute('font-size')) * k).toFixed(2));
+          textEl.setAttribute('letter-spacing', (parseFloat(textEl.getAttribute('letter-spacing')) * k).toFixed(2));
+        }
+      }
+    } catch (e) { /* ignore */ }
   }
 
   /* 正面證卡：全部由 profile JSON 填（name／species／gender／born／vitness／vectoria_id(year)） */
@@ -637,9 +713,10 @@
       relEl.textContent = vt.relation ? '(' + vt.relation + ')' : '';
       relEl.hidden = !vt.relation;
     }
+    fitVitness();
 
     setText('front-id', id ? id + (year == null || year === '' ? '' : '(' + year + ')') : '—');
-    setText('front-seal-text', sealRingText(vt.name));
+    applySealText(vt.name);
     setText('front-seal-id', id || 'VS');
 
     bindFrontPhoto(id, card.photo);
@@ -741,7 +818,7 @@
   function init() {
     initCard();
     bindFrontPhoto(PAGE_ID, '');
-    window.addEventListener('resize', fitFrontName);
+    window.addEventListener('resize', function () { fitFrontName(); fitVitness(); });
 
     fetch(DATA_URL, { cache: 'no-cache' })
       .then(function (res) {
