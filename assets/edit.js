@@ -6,7 +6,7 @@
 
   /* ---- rules（與 register.js／CI 同一套數字） ---- */
   var MAX_NAME_TOTAL = 15;
-  var MAX_BIO = 50;               /* claim.text（bio）上限 50 字；V-book 卡只顯示頭 25 字（app.js） */
+  var MAX_BIO = 120;              /* claim.text（bio）上限 120 字；V-book 卡只顯示頭 25 字（app.js） */
   var MAX_LINKS = 5;
   var MAX_LINK_LABEL = 30;
   var MAX_PHOTO_BYTES = 500 * 1024;
@@ -547,7 +547,7 @@
   }
 
   function buildPage() {
-    /* 表單冇 text_en 等欄：帶返載入時 profile 原有的 claim keys（唔好清走） */
+    /* 表單只有 state／text：帶返載入時 profile 原有的其他 claim keys（唔好清走） */
     var pg = (state.profile && state.profile.page) || {};
     var origClaim = (pg.claim && typeof pg.claim === 'object' && !Array.isArray(pg.claim)) ? pg.claim : {};
     var claim = {};

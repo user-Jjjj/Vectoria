@@ -3,7 +3,7 @@
   'use strict';
 
   var INDEX_URL = '../data/index.json';
-  var BIO_CARD_CHARS = 25;   /* V-book 卡面只顯示 bio 頭 25 字（上限係 50，全文睇 hover title／profile 頁） */
+  var BIO_CARD_CHARS = 25;   /* V-book 卡面只顯示 bio 頭 25 字（上限係 120，全文睇 hover title／profile 頁） */
 
   var state = {
     statuses: new Set(),

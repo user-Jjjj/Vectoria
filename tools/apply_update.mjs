@@ -8,7 +8,7 @@
      1. 讀 update_of（= VS 號）→ 要已有 data/profiles/VS-XX.json（edit 唔會新建號、唔會改號、冇刪除）
      2. 驗：欄位規則同 register 一樣；meta.github 要同 profile 本來一樣（改檔權限：PR 作者＝meta.github）
      3. 套用：card／page 淺 merge（update 冇提供的 key 保留 profile 原有）；page.claim 亦係淺 merge
-        （edit 表單冇 text_en，成個換會清走 profile 的 claim.text_en）；
+        （edit 表單冇全部欄，成個換會清走 profile 原有的 claim keys）；
         vectoria_id／year／meta.registered_date／meta.github 永不改
      4. meta.status_updated = 今日（自動）；meta.photo_source 有就跟 update
      5. 新相（card.photo = data/pending/…）→ 搬去 data/photos/VS-XX.<ext>，card.photo 改指佢；
@@ -159,7 +159,7 @@ function validateUpdate(patch, profile, profileAbs) {
       if (!c || typeof c !== 'object') errs.push('page.claim 要係 { state, text }');
       else {
         if (CLAIM_STATES.indexOf(clean(c.state)) === -1) errs.push('page.claim.state：要係 ' + CLAIM_STATES.join(' / '));
-        if (clean(c.text).length > 50) errs.push('page.claim.text（bio）最多 50 字（而家 ' + clean(c.text).length + ' 字）');
+        if (clean(c.text).length > 120) errs.push('page.claim.text（bio）最多 120 字（而家 ' + clean(c.text).length + ' 字）');
       }
     }
     if (page.email !== undefined && clean(page.email) && !isEmail(page.email)) errs.push('page.email 格式唔啱');
@@ -254,7 +254,7 @@ function applyOne(file) {
   if (patch.page) {
     const oldPage = next.page || {};
     next.page = Object.assign({}, oldPage, patch.page);
-    /* page.claim 淺 merge（唔可以成個 object 換）：edit 表單冇 text_en／text_zh 等欄，
+    /* page.claim 淺 merge（唔可以成個 object 換）：edit 表單只出 state／text，
        update 冇提供的 key 一律保留 profile 原有（防真資料遺失）。 */
     if (patch.page.claim && typeof patch.page.claim === 'object' && !Array.isArray(patch.page.claim)) {
       const oldClaim = (oldPage.claim && typeof oldPage.claim === 'object' && !Array.isArray(oldPage.claim)) ? oldPage.claim : {};

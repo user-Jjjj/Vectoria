@@ -133,7 +133,8 @@ function formatId(n) {
 function listPending() {
   if (!existsSync(PENDING_DIR)) return [];
   return readdirSync(PENDING_DIR)
-    .filter((f) => !f.startsWith('.') && f.toLowerCase().endsWith('.json'))
+    /* *.update.json 係 apply_update.mjs 的（edit 的更新），唔係新登記 → 跳過（同 ci_stamp_author 同一條 filter） */
+    .filter((f) => !f.startsWith('.') && f.toLowerCase().endsWith('.json') && !f.toLowerCase().endsWith('.update.json'))
     .sort();
 }
 
@@ -277,7 +278,7 @@ function validatePending(pending, label) {
       errs.push('page.claim.state 要 self／proxy／none');
     }
     if (!clean(page.claim.text)) errs.push('冇 page.claim.text');
-    else if (clean(page.claim.text).length > 50) errs.push('page.claim.text（bio）最多 50 字（而家 ' + clean(page.claim.text).length + ' 字）');
+    else if (clean(page.claim.text).length > 120) errs.push('page.claim.text（bio）最多 120 字（而家 ' + clean(page.claim.text).length + ' 字）');
   }
 
   /* photo：register.js photoPath() 寫 data/pending/<vitness>_<name>.<ext>；一定要喺 data/pending/ 裡面、檔要存在 */
@@ -360,8 +361,7 @@ function fillTemplate(tpl, profile, opts) {
 
   const bioText = clean(claim.text) || '—';
   const storyText = clean(page.story) || '—';
-  /* 英文（optional）：claim.text_en（bio）＋ story_en；冇就 hidden，只顯示中文 */
-  const claimEn = clean(claim.text_en);
+  /* 英文（optional）：story_en；冇就 hidden，只顯示中文（無英文 bio，bio 只有中文 claim.text） */
   const storyEn = clean(page.story_en);
 
   const emailRaw = clean(page.email);
@@ -465,8 +465,6 @@ function fillTemplate(tpl, profile, opts) {
   field('ack-mark class', /class="ack-mark ack-[^"]*" id="ack-mark"/, () => 'class="ack-mark ack-' + ackCls + '" id="ack-mark"');
   field('ack-mark text', /(id="ack-mark">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(ackLabel) + b);
   field('bio', /(id="bio"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => a + escapeHtml(bioText) + b);
-  field('bio-en', /(id="bio-en"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => a + escapeHtml(claimEn) + b);
-  if (!claimEn) field('bio-en hidden', /id="bio-en" lang="en"/, () => 'id="bio-en" lang="en" hidden');
   field('story-zh', /(id="story-zh"[^>]*>)[^<]*(<\/div>)/, (m, a, b) => a + escapeHtml(storyText) + b);
   field('story-en', /(id="story-en"[^>]*>)[^<]*(<\/div>)/, (m, a, b) => a + escapeHtml(storyEn) + b);
   if (!storyEn) field('story-en hidden', /id="story-en" lang="en"/, () => 'id="story-en" lang="en" hidden');
