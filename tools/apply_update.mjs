@@ -7,7 +7,8 @@
    每個 data/pending/*.update.json（edit 頁產生）會：
      1. 讀 update_of（= VS 號）→ 要已有 data/profiles/VS-XX.json（edit 唔會新建號、唔會改號、冇刪除）
      2. 驗：欄位規則同 register 一樣；meta.github 要同 profile 本來一樣（改檔權限：PR 作者＝meta.github）
-     3. 套用：card／page 以 update 的整體欄位取代（card.name／born／vitness、page.claim 成個 object 換）；
+     3. 套用：card／page 淺 merge（update 冇提供的 key 保留 profile 原有）；page.claim 亦係淺 merge
+        （edit 表單冇 text_en，成個換會清走 profile 的 claim.text_en）；
         vectoria_id／year／meta.registered_date／meta.github 永不改
      4. meta.status_updated = 今日（自動）；meta.photo_source 有就跟 update
      5. 新相（card.photo = data/pending/…）→ 搬去 data/photos/VS-XX.<ext>，card.photo 改指佢；
@@ -250,7 +251,16 @@ function applyOne(file) {
   const next = JSON.parse(JSON.stringify(profile));
 
   if (patch.card) next.card = Object.assign({}, next.card, patch.card);
-  if (patch.page) next.page = Object.assign({}, next.page, patch.page);
+  if (patch.page) {
+    const oldPage = next.page || {};
+    next.page = Object.assign({}, oldPage, patch.page);
+    /* page.claim 淺 merge（唔可以成個 object 換）：edit 表單冇 text_en／text_zh 等欄，
+       update 冇提供的 key 一律保留 profile 原有（防真資料遺失）。 */
+    if (patch.page.claim && typeof patch.page.claim === 'object' && !Array.isArray(patch.page.claim)) {
+      const oldClaim = (oldPage.claim && typeof oldPage.claim === 'object' && !Array.isArray(oldPage.claim)) ? oldPage.claim : {};
+      next.page.claim = Object.assign({}, oldClaim, patch.page.claim);
+    }
+  }
   if (patch.meta && patch.meta.photo_source !== undefined) {
     next.meta.photo_source = clean(patch.meta.photo_source);
   }

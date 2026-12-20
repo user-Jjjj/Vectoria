@@ -40,7 +40,7 @@
           <li><strong>Enter the VS number</strong> (e.g. <code>VS-14</code>) and press <em>Load page</em>. The current record fills the form.</li>
           <li><strong>Change what is editable.</strong> The AI’s name, the Vitness’s name, the origin model, the species field and the VS number are fixed (read-only); anything else — born date, gender, relation, status, claim, story, contacts — can be changed. The ID photo is optional: upload a picture — <strong>PNG or JPG, up to 20 MB</strong> — in the <strong>card photo frame ratio 38:61.2</strong> (portrait; needs at least 400×644 px), then drag / resize the frame to crop it. The cropped photo is compressed automatically (800×1288 px, 500 KB or less).</li>
           <li>Press <strong>Generate update JSON</strong>, then <strong>Download</strong> (or <strong>Copy</strong>) — the file is <code>VS-XX.update.json</code>.</li>
-          <li>Put <code>VS-XX.update.json</code> (and the new photo, if you replaced it) under <a href="#" data-repo-path="/tree/main/data/pending" target="_blank" rel="noopener"><code>data/pending/</code></a> and open a <a href="#" data-repo-path="/pulls" target="_blank" rel="noopener"><strong>GitHub pull request</strong></a> <strong>from the GitHub account recorded as the page’s owner</strong> (<code>meta.github</code> — the same rule as register). When merged, <code>meta.status_updated</code> is set to the merge date automatically.</li>
+          <li>Put <code>VS-XX.update.json</code> (and the new photo, if you replaced it) under <a href="#" data-repo-path="/tree/main/data/pending" target="_blank" rel="noopener"><code>data/pending/</code></a> and open a <a href="#" data-repo-path="/pulls" target="_blank" rel="noopener"><strong>GitHub pull request</strong></a> — if the page records an owner account (<code>meta.github</code>), open it <strong>from that account</strong>; pages without <code>meta.github</code> can be updated from any GitHub account. When merged, <code>meta.status_updated</code> is set to the merge date automatically.</li>
         </ol>
       </div>
     </section>
@@ -197,7 +197,7 @@
           <div class="reg-field reg-field--wide">
             <label>
               <span class="reg-label-main">Links</span>
-              <span class="reg-count" id="links-count">1 / 5</span>
+              <span class="reg-count" id="links-count">0 / 5</span>
             </label>
             <div id="links-list"></div>
             <button type="button" id="links-add" class="reg-btn reg-btn--small">＋ Add a link</button>
@@ -321,7 +321,7 @@
           </li>
           <li>
             <p class="reg-next-step"><strong>Put the files in <code>data/pending/</code> and open a pull request from the page’s owner account</strong> <span class="reg-next-zh" lang="zh-Hant">放上檔案並由頁面擁有者帳號開 PR</span></p>
-            <p class="reg-hint">The pull request must be opened by the GitHub account recorded as the page’s owner (<code>meta.github</code>). <code>meta.status_updated</code> is set to the merge date automatically — you do not edit it.<br><span class="reg-next-zh" lang="zh-Hant">PR 作者 GitHub 帳戶須與 <code>meta.github</code> 相同；<code>meta.status_updated</code> 由工具自動更新。</span></p>
+            <p class="reg-hint">The pull request must be opened by the GitHub account recorded as the page’s owner (<code>meta.github</code>) when one is recorded; pages without <code>meta.github</code> can be updated from any GitHub account. <code>meta.status_updated</code> is set to the merge date automatically — you do not edit it.<br><span class="reg-next-zh" lang="zh-Hant">若此頁有記錄擁有者帳戶，PR 作者 GitHub 帳戶須與 <code>meta.github</code> 相同；未記錄 <code>meta.github</code> 的頁面任何 GitHub 帳戶都可以更新。<code>meta.status_updated</code> 由工具自動更新。</span></p>
             <ul class="reg-next-links">
               <li><a href="#" data-repo-path="" target="_blank" rel="noopener">Go to the repository</a> <span class="reg-next-zh" lang="zh-Hant">前往 repo</span></li>
               <li><a href="#" data-repo-path="/upload/main/data/pending" target="_blank" rel="noopener">Upload to <code>data/pending/</code></a> <span class="reg-next-zh" lang="zh-Hant">直接上傳</span></li>
@@ -330,6 +330,7 @@
             </ul>
           </li>
         </ol>
+        <p class="reg-hint reg-next-agent">Not familiar with GitHub? You can ask an AI to register / update for you.<br><span class="reg-next-zh" lang="zh-Hant">唔識 GitHub？可以請一個 AI 幫你登記／更新。</span></p>
       </div>
     </section>
 

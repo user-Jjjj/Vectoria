@@ -124,9 +124,9 @@
     var id = normalizeId(els.lookupId.value);
     els.lookupId.value = id;
     showLookupError('');
-    if (!id) { showLookupError('Enter a Vectoria ID, e.g. VS-14.'); return; }
+    if (!id) { showLookupError('Enter a Vectoria ID, e.g. VS-14. ／ 請輸入 Vectoria ID，例如 VS-14。'); return; }
     if (!/^VS-[0-9A-Z-]+$/.test(id)) {
-      showLookupError('That doesn’t look like a Vectoria ID — it looks like VS-14.');
+      showLookupError('That doesn’t look like a Vectoria ID — it looks like VS-14. ／ 這不像 Vectoria ID，格式應類似 VS-14。');
       return;
     }
     loadProfile(id);
@@ -152,7 +152,8 @@
         els.lookupBtn.disabled = false;
         els.lookupBtn.textContent = 'Load page';
         showLookupError('Could not load ' + id + ' — cannot find data/profiles/' + id + '.json in the V-book. (' +
-          (err && err.message ? err.message : err) + ')');
+          (err && err.message ? err.message : err) + ') ／ 無法載入 ' + id + '：在 V-book 找不到 data/profiles/' + id +
+          '.json（' + (err && err.message ? err.message : err) + '）。請檢查 VS 號是否正確。');
       });
   }
 
@@ -192,7 +193,10 @@
       p2.appendChild(el('code', null, gh));
       p2.appendChild(document.createTextNode(' — the pull request must be opened from this account.'));
     } else {
-      p2.textContent = 'This page has no meta.github recorded — the PR-author check cannot be applied to it.';
+      p2.textContent = '';
+      p2.appendChild(document.createTextNode('No owner GitHub account is recorded for this page: any GitHub account can open a PR for it. '));
+      p2.appendChild(el('span', 'reg-hint-zh', '此頁未記錄擁有者 GitHub 帳戶：任何 GitHub 帳戶都可以為它開 PR。'));
+      p2.appendChild(document.createTextNode('（未記錄 meta.github）'));
     }
     box.appendChild(p2);
     var p3 = el('p', 'edit-locked', 'The VS number cannot be changed, and this page can never be deleted.');
@@ -475,8 +479,17 @@
     });
 
     els.linksAdd.disabled = state.links.length >= MAX_LINKS;
+    updateLinksCount();
+  }
+
+  /* 計數只算有填（label 或 url）的行——空白 row 唔計 */
+  function updateLinksCount() {
+    var filled = 0;
+    state.links.forEach(function (row) {
+      if (clean(row.label) || clean(row.url)) filled += 1;
+    });
     var count = $('links-count');
-    if (count) count.textContent = state.links.length + ' / ' + MAX_LINKS;
+    if (count) count.textContent = filled + ' / ' + MAX_LINKS;
   }
 
   /* ---------- build JSON ---------- */
@@ -534,9 +547,16 @@
   }
 
   function buildPage() {
+    /* 表單冇 text_en 等欄：帶返載入時 profile 原有的 claim keys（唔好清走） */
+    var pg = (state.profile && state.profile.page) || {};
+    var origClaim = (pg.claim && typeof pg.claim === 'object' && !Array.isArray(pg.claim)) ? pg.claim : {};
+    var claim = {};
+    Object.keys(origClaim).forEach(function (k) { claim[k] = origClaim[k]; });
+    claim.state = els.claimState.value;
+    claim.text = clean(els.claimText.value);
     return {
       status: els.status.value,
-      claim: { state: els.claimState.value, text: clean(els.claimText.value) },
+      claim: claim,
       story: clean(els.story.value),
       email: clean(els.email.value),
       website: clean(els.website.value),
@@ -659,18 +679,40 @@
     var text = els.json.textContent || '';
     if (!text) return;
     var name = state.downloadName || (state.id ? state.id + '.update.json' : 'update.json');
-    var blob = new Blob([text + '\n'], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(function () {
-      try { URL.revokeObjectURL(url); } catch (er) { /* ignore */ }
-    }, 1000);
+    var payload = text + '\n';
+    var done = false;
+    try {
+      if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+        var blob = new Blob([payload], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        if ('download' in a) {
+          a.href = url;
+          a.download = name;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          done = true;
+        }
+        window.setTimeout(function () {
+          try { URL.revokeObjectURL(url); } catch (er) { /* ignore */ }
+        }, 1000);
+      }
+    } catch (err) {
+      done = false;
+    }
+    if (done) {
+      /* 瀏覽器唔會回報下載結果：提示成功，同時指向 Copy 做後備 */
+      setNote('已下載 ' + name + '（如冇見到檔案，可按上面 Copy 自行存檔）', 'ok');
+      return;
+    }
+    /* fallback：開 data: URL 新視窗，等用家可以自己存檔或複製 */
+    var opened = false;
+    try {
+      opened = !!window.open('data:application/json;charset=utf-8,' + encodeURIComponent(payload), '_blank', 'noopener');
+    } catch (er2) { opened = false; }
+    setNote('下載失敗 — 可以複製上面段 JSON' + (opened ? '（已在新視窗開啟 JSON）' : ''), 'warn');
   }
 
   function setNote(text, kind) {
@@ -854,6 +896,7 @@
       var i = parseInt(t.dataset.index, 10);
       if (!state.links[i]) return;
       state.links[i][t.dataset.key] = t.value;
+      updateLinksCount();
     });
     els.linksList.addEventListener('click', function (e) {
       var t = e.target;

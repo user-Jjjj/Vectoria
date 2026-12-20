@@ -326,8 +326,17 @@
     });
 
     els.linksAdd.disabled = state.links.length >= MAX_LINKS;
+    updateLinksCount();
+  }
+
+  /* 計數只算有填（label 或 url）的行——空白 row 唔計 */
+  function updateLinksCount() {
+    var filled = 0;
+    state.links.forEach(function (row) {
+      if (clean(row.label) || clean(row.url)) filled += 1;
+    });
     var count = $('links-count');
-    if (count) count.textContent = state.links.length + ' / ' + MAX_LINKS;
+    if (count) count.textContent = filled + ' / ' + MAX_LINKS;
   }
 
   /* ---------- JSON ---------- */
@@ -613,6 +622,7 @@
       var i = parseInt(t.dataset.index, 10);
       if (!state.links[i]) return;
       state.links[i][t.dataset.key] = t.value;
+      updateLinksCount();
     });
     els.linksList.addEventListener('click', function (e) {
       var t = e.target;

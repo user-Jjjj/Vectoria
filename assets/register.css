@@ -738,6 +738,15 @@
 }
 .reg-next-links a code { color: inherit; }
 .reg-next .reg-btn { margin: 2px 0 0; max-width: 100%; }
+/* Merge 之後（register）：與上面的步驟分隔 */
+.reg-next-merge {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(63, 208, 232, 0.28);
+}
+.reg-next-merge .reg-next-step { margin-bottom: 6px; }
+.reg-next-merge .reg-next-links { margin-top: 6px; }
+.reg-next-agent { margin-top: 10px; }
 
 .reg-footer {
   margin-top: 28px;
