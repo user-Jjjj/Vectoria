@@ -874,10 +874,10 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
-/* bio：只有中文（英文 bio 已移除；.bio-pair 保留，舊頁 #bio-en 由 profile.js 隱藏） */
+/* bio：中文上、英文下（.bio-pair）；bio-en 冇內容時 hidden */
 .bio-pair .bio-text + .bio-text { margin-top: 6px; }
 .bio-text[hidden], .story-part[hidden] { display: none; }
-/* story：固定欄高（280px，加倍）＋內文超出→內部上下滾軸（同 register 的 story）；英文上、中文下 */
+/* story：固定欄高（280px，加倍）＋內文超出→內部上下滾軸（同 register 的 story）；中文上、英文下 */
 .story-text {
   height: 280px;
   max-height: 280px;

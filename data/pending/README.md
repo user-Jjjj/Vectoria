@@ -63,7 +63,7 @@ node tools/apply_update.mjs             # 真跑
 
 - `page.claim.text`（生物，V-book 卡相片下方那句）**最多 120 字**；V-book 卡只顯示頭 25 字（全文見 profile 頁）。register／edit 表單有 `maxlength`、計數同驗證；`add_profile.mjs`／`apply_update.mjs` 都會擋 > 120 字。
 - 卡面顯示固定 2 行高（短 bio 都佔 2 行位），長過 2 行 clamp＋hover 睇全文。
-- 英文（**optional**）：`page.story_en`（story EN）。bio 只有中文 `page.claim.text`（英文 bio 已移除；舊頁殘留 key 會被忽略）。story 冇英文就只顯示中文（`hidden`）。V-book 列表卡用 `bio`（中文）。`add_profile`／`apply_update` 唔會強制要英文 story。
+- 英文（**optional**）：`page.claim.text_en`（bio EN，同 `claim.text` 同一條上限：最多 120 字）＋ `page.story_en`（story EN）。bio 同一個位顯示「中文先、英文後」（bio = `claim.text` 中文＋ `claim.text_en` 英文）；story 同一個區塊、次序一樣「中文先、英文後」；冇英文就只顯示中文（`hidden`）。V-book 列表卡用 `bio`（中文）。`add_profile`／`apply_update` 唔會強制要英文（有就原樣帶過去）。
 
 ## 相片規格（register 同 edit 共用裁切控件 `assets/photo-crop.js`）
 

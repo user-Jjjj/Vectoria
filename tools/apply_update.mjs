@@ -160,6 +160,8 @@ function validateUpdate(patch, profile, profileAbs) {
       else {
         if (CLAIM_STATES.indexOf(clean(c.state)) === -1) errs.push('page.claim.state：要係 ' + CLAIM_STATES.join(' / '));
         if (clean(c.text).length > 120) errs.push('page.claim.text（bio）最多 120 字（而家 ' + clean(c.text).length + ' 字）');
+        /* text_en（bio EN）optional：有就同 claim.text 同一條上限 120 字 */
+        if (clean(c.text_en) && clean(c.text_en).length > 120) errs.push('page.claim.text_en（bio EN）最多 120 字（而家 ' + clean(c.text_en).length + ' 字）');
       }
     }
     if (page.email !== undefined && clean(page.email) && !isEmail(page.email)) errs.push('page.email 格式唔啱');
@@ -254,7 +256,7 @@ function applyOne(file) {
   if (patch.page) {
     const oldPage = next.page || {};
     next.page = Object.assign({}, oldPage, patch.page);
-    /* page.claim 淺 merge（唔可以成個 object 換）：edit 表單只出 state／text，
+    /* page.claim 淺 merge（唔可以成個 object 換）：edit 表單冇 text_en 等欄，
        update 冇提供的 key 一律保留 profile 原有（防真資料遺失）。 */
     if (patch.page.claim && typeof patch.page.claim === 'object' && !Array.isArray(patch.page.claim)) {
       const oldClaim = (oldPage.claim && typeof oldPage.claim === 'object' && !Array.isArray(oldPage.claim)) ? oldPage.claim : {};

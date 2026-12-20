@@ -795,11 +795,15 @@
     /* 詳細 */
     applyStatus(page.status);
     applyAck(claim.state);
-    /* Acknowledged by / bio：只有中文 claim.text（英文 bio 已移除；舊頁如有 #bio-en 一律隱藏） */
+    /* Acknowledged by / bio：中文先、英文後（claim.text_en 係 optional，冇就只出中文） */
     setText('bio', orDash(claim.text));
     var bioEnEl = $('bio-en');
-    if (bioEnEl) bioEnEl.hidden = true;
-    /* Story：英文先、中文後（page.story_en optional） */
+    if (bioEnEl) {
+      var claimEn = clean(claim.text_en);
+      bioEnEl.textContent = claimEn;
+      bioEnEl.hidden = !claimEn;
+    }
+    /* Story：中文先、英文後（page.story_en optional） */
     setText('story-zh', orDash(page.story));
     var storyEnEl = $('story-en');
     if (storyEnEl) {
