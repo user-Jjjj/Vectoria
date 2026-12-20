@@ -588,7 +588,7 @@
   will-change: transform;
 }
 
-/* 背面：CSS 簡證面 */
+/* 背面：CSS 簡證面（v5：背面 fx 層見下面 .back-fx；正面唔受影響） */
 .card-face--back {
   transform: rotateY(180deg);
   display: flex;
@@ -603,6 +603,114 @@
     radial-gradient(circle at 15% 12%, rgba(63, 208, 232, 0.22), transparent 52%),
     radial-gradient(circle at 88% 90%, rgba(123, 69, 232, 0.28), transparent 55%),
     linear-gradient(150deg, #10132c 0%, #1b1b50 55%, #2a1a5e 100%);
+}
+
+/* ---------- 背面 fx 層（三個版本，跟 <body data-back> 切換） ----------
+   版本 A（默認）：淡網點（13px、白 8.5%）＋ 中央 logo 水印 V（id-v-logo.png，opacity 0.10）。
+   版本 B（body[data-back="b"]；URL ?back=b 會由 profile.js 寫入）：跟正面同一套——
+     同心信標環（同正面一樣以右上 93.4% 6.86% 為中心）＋ 點陣 V 水印（id-v-mask.png 做 mask）
+     ＋ 細網格 ＋ back-top 細 V mark。
+   版本 C（body[data-back="c"]；URL ?back=c）：海浪波紋＋星星座標散點，保留中央 logo 水印 V（見下面 C 區）。
+   圖層：.card-face--back 有 transform（自成一 stacking context），所以 z-index:-1 只會
+   蓋住卡面底色、喺所有文字下面（文字／card-fx／card-sheen 的次序不變）。 */
+.back-fx {
+  position: absolute;
+  inset: 0;
+  display: block;
+  z-index: -1;
+  pointer-events: none;
+}
+.back-fx > span { position: absolute; display: block; pointer-events: none; }
+
+/* A：淡網點（13px、白 8.5%），邊緣慢慢淡出 */
+.back-fx__dots {
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1.15px, transparent 1.6px);
+  background-size: 13px 13px;
+  -webkit-mask-image: radial-gradient(120% 100% at 50% 45%, #000 32%, rgba(0, 0, 0, 0.35) 100%);
+  mask-image: radial-gradient(120% 100% at 50% 45%, #000 32%, rgba(0, 0, 0, 0.35) 100%);
+}
+/* A：中央水印 V（正面同一個 id-v-logo.png，放大、淡到 10%） */
+.back-fx__logo {
+  left: 50%;
+  top: 50%;
+  width: 34cqw;
+  aspect-ratio: 402 / 334;
+  transform: translate(-50%, -52%);
+  background: url("id-v-logo.png") center / contain no-repeat;
+  opacity: 0.10;
+}
+
+/* B 專用圖層：默認收埋 */
+.back-fx > .back-fx__grid,
+.back-fx > .back-fx__rings,
+.back-fx > .back-fx__vwm { display: none; }
+
+/* B：同心信標環（同正面 .vf-fx__rings 同一套，中心 93.4% 6.86%） */
+.back-fx > .back-fx__rings {
+  inset: 0;
+  background: repeating-radial-gradient(circle at 93.4% 6.86%,
+    rgba(201, 204, 255, 0.26) 0 0.09cqw, transparent 0.09cqw 4.1cqw);
+  -webkit-mask-image: radial-gradient(circle at 93.4% 6.86%, rgba(0, 0, 0, 0.95) 0 22cqw, transparent 58cqw);
+  mask-image: radial-gradient(circle at 93.4% 6.86%, rgba(0, 0, 0, 0.95) 0 22cqw, transparent 58cqw);
+  opacity: 0.5;
+}
+/* B：細網格（4.4cqw 一格），由左上淡向右下 */
+.back-fx > .back-fx__grid {
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(201, 204, 255, 0.075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(201, 204, 255, 0.075) 1px, transparent 1px);
+  background-size: 4.4cqw 4.4cqw;
+  -webkit-mask-image: linear-gradient(160deg, #000 10%, rgba(0, 0, 0, 0.55) 52%, transparent 86%);
+  mask-image: linear-gradient(160deg, #000 10%, rgba(0, 0, 0, 0.55) 52%, transparent 86%);
+}
+/* B：點陣 V 水印（同正面 .vf-fx__wm 一樣用 id-v-mask.png 做 mask，放右下出血） */
+.back-fx > .back-fx__vwm {
+  right: -9cqw;
+  bottom: 1.5cqw;
+  width: 46cqw;
+  height: 38.2cqw;
+  background: linear-gradient(155deg, rgba(232, 244, 255, 0.95), rgba(210, 218, 255, 0.7) 55%, rgba(255, 255, 255, 0.55));
+  -webkit-mask: url("id-v-mask.png") center / contain no-repeat;
+  mask: url("id-v-mask.png") center / contain no-repeat;
+  opacity: 0.15;
+}
+/* B：back-top 細 V mark（back-brand 裡面的 img；A、C 不出現） */
+.back-vmark { display: none; }
+
+/* ---- 版本 C：海浪波紋（海峽波光）＋星星座標散點（body[data-back="c"]；URL ?back=c）----
+   C 保留中央 logo 水印 V（.back-fx__logo），收起 A 的網點。
+   兩張 SVG 都是 viewBox 1085×664（同卡比例一樣）→ background-size: 100% 100%，跟卡縮放；
+   back-waves.svg：7 條細正弦波線（下面亮、上面淡）＋一層淡青暈；
+   back-stars.svg：46 粒大小、亮度不一嘅座標點＋5 粒四角星芒。 */
+.back-fx > .back-fx__waves,
+.back-fx > .back-fx__stars { display: none; }
+.back-fx > .back-fx__waves {
+  inset: 0;
+  background: url("back-waves.svg") center / 100% 100% no-repeat;
+}
+.back-fx > .back-fx__stars {
+  inset: 0;
+  background: url("back-stars.svg") center / 100% 100% no-repeat;
+}
+body[data-back="c"] .back-fx > .back-fx__dots { display: none; }
+body[data-back="c"] .back-fx > .back-fx__waves,
+body[data-back="c"] .back-fx > .back-fx__stars { display: block; }
+
+/* ---- 版本 B：開關 body[data-back="b"] ---- */
+body[data-back="b"] .back-fx > .back-fx__dots,
+body[data-back="b"] .back-fx > .back-fx__logo { display: none; }
+body[data-back="b"] .back-fx > .back-fx__grid,
+body[data-back="b"] .back-fx > .back-fx__rings,
+body[data-back="b"] .back-fx > .back-fx__vwm { display: block; }
+body[data-back="b"] .back-brand { display: inline-flex; align-items: center; gap: 1.1cqw; }
+body[data-back="b"] .back-vmark {
+  display: block;
+  flex: none;
+  height: 3.1cqw;
+  width: auto;
+  filter: drop-shadow(0 0 0.8cqw rgba(123, 69, 232, 0.5));
 }
 
 .back-top {
@@ -660,9 +768,9 @@
   min-width: 0;
 }
 .back-bio {
-  font-size: clamp(16px, 2.3vw, 24px);
-  font-size: clamp(15px, 4.1cqw, 26px);
-  line-height: 1.35;
+  font-size: clamp(11px, 1.3vw, 17px);
+  font-size: clamp(11px, 2.7cqw, 17px);
+  line-height: 1.5;
   color: var(--text);
   padding-left: 10px;
   border-left: 2px solid var(--cyan);
@@ -719,7 +827,7 @@
   }
   .back-bottom { gap: 5px; }
   .back-bio {
-    font-size: 13px;
+    font-size: 11px;   /* 同上面 clamp 下限一致（2.7cqw 喺窄卡低過 11px） */
     padding-left: 7px;
   }
   .back-meta {
