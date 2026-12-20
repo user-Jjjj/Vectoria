@@ -1,0 +1,107 @@
+name: Vectoria registry
+
+# 兩個入口，都只睇 data/pending/**（其他改動唔觸發）：
+#  1) pull_request → 驗（唔寫檔）：
+#       · node tools/add_profile.mjs --dry-run   （新登記：schema／相片／撞名…）
+#       · node tools/apply_update.mjs --dry-run  （更新：欄位規則／固定欄／改檔權限…）
+#       · node tools/ci_check_author.mjs         （PR 作者 GitHub 帳 == profile 的 meta.github）
+#     任何一個 fail → workflow fail（PR 紅）。
+#  2) push 去 main（PR merge 之後）→ 真跑 tools：
+#       · ci_stamp_author.mjs   新登記補 meta.github = 合併的 PR 作者
+#       · add_profile.mjs       決定新號（現有 index 最大 +1）＋ 寫 data/profiles/VS-XX.json ＋ 搬相去
+#                               data/photos/VS-XX.<ext> ＋ 生成 vbook/VS-XX/index.html ＋ index 加一條
+#       · apply_update.mjs      edit 的 *.update.json → 改 profile／換相／meta.status_updated／index 同步
+#       · add_profile.mjs --rebuild-index   再由 profiles 重砌一次 index（保證同 profile 一致）
+#       · git add → commit（github-actions[bot]，message 有 [skip ci]）→ push 回 main
+#     → 唔會 loop：commit 帶 [skip ci]；而且 GITHUB_TOKEN push 本身唔會再觸發 workflow。
+# 之後 GitHub Pages（main / root）自己 re-build，新證／更新自然出現。
+
+on:
+  pull_request:
+    paths:
+      - 'data/pending/**'
+  push:
+    branches:
+      - main
+    paths:
+      - 'data/pending/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vectoria-registry
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node (20)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate pending JSON — dry-run (register + update)
+        run: |
+          node tools/add_profile.mjs --dry-run
+          node tools/apply_update.mjs --dry-run
+
+      - name: Check PR author == meta.github (改檔權限)
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node tools/ci_check_author.mjs
+
+  apply:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node (20)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Resolve merged PR author (for meta.github on new registrations)
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          AUTHOR=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '.[0].user.login // empty' 2>/dev/null)
+          set -e
+          AUTHOR=$(printf '%s' "$AUTHOR" | tr -d '\r\n')
+          echo "author=${AUTHOR}" >> "$GITHUB_OUTPUT"
+          echo "Merged PR author: ${AUTHOR:-（none — 可能係直接 push 去 main）}"
+
+      - name: Stamp meta.github on new registrations
+        env:
+          PR_AUTHOR: ${{ steps.pr.outputs.author }}
+        run: node tools/ci_stamp_author.mjs
+
+      - name: Apply pending — give ID / profile + vbook page / updates / index
+        run: |
+          node tools/add_profile.mjs
+          node tools/apply_update.mjs
+          node tools/add_profile.mjs --rebuild-index
+
+      - name: Commit and push (github-actions[bot])
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Vectoria: apply data/pending [skip ci]"
+          git push origin HEAD:main
