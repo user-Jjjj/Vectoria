@@ -12,8 +12,8 @@
      2. year：登記日（今日）年份的後兩位（schema v0.3：「year 跟登記時間」2026 → 26、2027 → 27）
      3. 寫 data/profiles/VS-15.json（pending 的 card／page ＋ vectoria_id／year／meta.registered_date／meta.github／meta.status_updated）
      4. 搬 pending 圖 → data/photos/VS-15.<ext>，card.photo 改做 data/photos/VS-15.<ext>
-     5. 造 data/photos/face-VS-15.png（由 VS-15.<ext> 縮到最長邊 600px；macOS 用 sips，
-        冇 sips（CI ubuntu）或 sips 失敗 → 直接 copy 唔縮）。face-VS-15.png 已經存在就唔覆蓋
+     5. 造 data/photos/face-VS-15.png（由 VS-15.<ext> 縮到最長邊 600px；順序試 sips → ImageMagick
+        （magick／convert）→ copy 唔縮；每個失敗都 fallback 落一個）。face-VS-15.png 已經存在就唔覆蓋
         （新證一定冇；保留人手整好的面相比 script 壓縮圖重要）。dry-run 唔寫檔。
      6. data/index.json 加一條（對齊現有 3 條的欄位與順序）
      7. 由 vbook/VS-14/index.html 做 template 生成 vbook/VS-15/index.html（靜態後備值照 JSON 填）
@@ -44,6 +44,13 @@ const TEMPLATE_FILE = join(VBOOK_DIR, TEMPLATE_ID, 'index.html');
 const PHOTO_EXTS = ['.png', '.jpg', '.jpeg'];
 /* face-VS-XX.png（V-book 頭像／證卡面）：最長邊縮到 600px */
 const FACE_MAX = 600;
+/* 相片尺寸／比例（同 assets/photo-crop.js 同 data/pending/README.md 的相片規格）：
+   直向 38:61.2（＝ ID card 相框 .vf-portrait：闊 38cqw、高 61.2cqw）±2%；最少 400×644 px */
+const PHOTO_MIN_W = 400;
+const PHOTO_MIN_H = 644;
+const PHOTO_RATIO_W = 38;
+const PHOTO_RATIO_H = 61.2;
+const PHOTO_RATIO_TOL = 0.02;
 const STATUSES = ['active', 'dormant', 'absent'];
 const ACK_STATES = { self: 'self', proxy: 'proxy', none: 'none' };
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -106,15 +113,91 @@ function sealLayout(name) {
   return { text, fontSize: fs.toFixed(2), letterSpacing: ls.toFixed(2) };
 }
 
+/* 純 Node 讀圖 header 拿 width／height（唔靠 sips／ImageMagick，CI 同本機一樣跑得）。
+   PNG：8-byte signature 之後係 IHDR（length 4 ＋ 'IHDR' 4 ＋ width 4 ＋ height 4）→ bytes 16-19／20-23。
+   JPEG：FF D8 之後掃 marker；SOF0／SOF2（其實任何 SOF：C0-C3、C5-C7、C9-CB、CD-CF）
+          segment：length(2) ＋ precision(1) ＋ height(2) ＋ width(2)。掃到 SOS／EOI 就停。
+   回 { width, height, format }；唔認得（唔係 PNG／JPEG 或檔壞）回 null。 */
+function readImageSize(abs) {
+  let buf;
+  try {
+    buf = readFileSync(abs);
+  } catch (err) {
+    return null;
+  }
+  /* PNG */
+  if (buf.length >= 24 &&
+      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a) {
+    return { format: 'png', width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  /* JPEG */
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 1 < buf.length) {
+      if (buf[i] !== 0xff) { i += 1; continue; }
+      while (i < buf.length && buf[i] === 0xff) i += 1; /* 容許 fill bytes FF FF */
+      if (i >= buf.length) break;
+      const marker = buf[i];
+      i += 1;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue; /* 冇 length */
+      if (marker === 0xd9 || marker === 0xda) break; /* EOI／SOS：再冇 SOF */
+      if (i + 2 > buf.length) break;
+      const segLen = buf.readUInt16BE(i);
+      if (segLen < 2 || i + segLen > buf.length) break;
+      const isSOF = (marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) ||
+        (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf);
+      if (isSOF) {
+        if (segLen < 7) break;
+        return { format: 'jpeg', height: buf.readUInt16BE(i + 3), width: buf.readUInt16BE(i + 5) };
+      }
+      i += segLen;
+    }
+    return null;
+  }
+  return null;
+}
+
+/* 相片尺寸／比例驗證：≥ 400×644、闊:高 ≈ 38:61.2（±2%）。回傳 error 字串陣列（空＝合格）。
+   apply_update.mjs 有同一份（兩個 tool 都係「無依賴」單檔，唔互相 import）。 */
+function photoDimensionErrs(photoRel, abs) {
+  const errs = [];
+  const dim = readImageSize(abs);
+  if (!dim || !dim.width || !dim.height) {
+    errs.push('pending 圖 ' + photoRel + ' 讀唔到尺寸（唔係 PNG／JPEG 或檔案壞）');
+    return errs;
+  }
+  if (dim.width < PHOTO_MIN_W || dim.height < PHOTO_MIN_H) {
+    errs.push('pending 圖 ' + photoRel + ' 太細（' + dim.width + '×' + dim.height + '）；最少 ' +
+      PHOTO_MIN_W + '×' + PHOTO_MIN_H + ' px');
+  }
+  const want = PHOTO_RATIO_H / PHOTO_RATIO_W; /* 高 ÷ 闊 ≈ 1.6105 */
+  const got = dim.height / dim.width;
+  if (Math.abs(got - want) / want > PHOTO_RATIO_TOL) {
+    errs.push('pending 圖 ' + photoRel + ' 比例唔啱（' + dim.width + '×' + dim.height + '，高÷闊 = ' +
+      got.toFixed(3) + '）；要直向 38:61.2（高÷闊 ≈ ' + want.toFixed(3) + '，±2%）');
+  }
+  return errs;
+}
+
 /* 造 face：由 srcAbs（正式相）→ faceAbs（data/photos/face-<ID>.png）。
-   macOS 用 sips -Z 600；冇 sips（CI ubuntu）或 sips 失敗（唔係圖／權限…）→ copy 原圖（唔縮）。
+   順序試：1) sips -Z 600（macOS）；2) ImageMagick magick；3) ImageMagick convert（IM6；CI ubuntu 裝嗰個）；
+   4) 都唔得（冇裝／執行失敗／出唔到檔）→ copy 原圖（唔縮）。
    回傳 'resized'｜'copied'；失敗（連 copy 都失敗）會 throw。 */
 function makeFace(srcAbs, faceAbs) {
-  try {
-    execFileSync('sips', ['-Z', String(FACE_MAX), srcAbs, '--out', faceAbs], { stdio: 'pipe' });
-    if (existsSync(faceAbs) && statSync(faceAbs).size > 0) return 'resized';
-  } catch (err) {
-    /* sips 唔存在（ENOENT）或執行失敗 → 下面 copy */
+  const big = FACE_MAX + 'x' + FACE_MAX + '>'; /* '>'＝只縮唔放大（同 sips -Z 嘅用途一致） */
+  const attempts = [
+    ['sips', ['-Z', String(FACE_MAX), srcAbs, '--out', faceAbs]],
+    ['magick', [srcAbs, '-auto-orient', '-resize', big, faceAbs]],
+    ['convert', [srcAbs, '-auto-orient', '-resize', big, faceAbs]]
+  ];
+  for (const [cmd, args] of attempts) {
+    try {
+      execFileSync(cmd, args, { stdio: 'pipe' });
+      if (existsSync(faceAbs) && statSync(faceAbs).size > 0) return 'resized';
+    } catch (err) {
+      /* 呢個工具唔存在（ENOENT）或執行失敗 → 試下一個 → 最後 copy */
+    }
   }
   copyFileSync(srcAbs, faceAbs);
   return 'copied';
@@ -295,8 +378,11 @@ function validatePending(pending, label) {
       errs.push('搵唔到 pending 圖 ' + photo + '（pending JSON 同圖要一齊放喺 data/pending/）');
     } else if (PHOTO_EXTS.indexOf(extname(photo).toLowerCase()) === -1) {
       errs.push('pending 圖只收 png／jpg（而家係 ' + photo + '）');
-    } else if (statSync(abs).size > 500 * 1024) {
-      errs.push('pending 圖 ' + photo + ' 大過 500 KB（' + Math.round(statSync(abs).size / 1024) + ' KB）');
+    } else {
+      if (statSync(abs).size > 500 * 1024) {
+        errs.push('pending 圖 ' + photo + ' 大過 500 KB（' + Math.round(statSync(abs).size / 1024) + ' KB）');
+      }
+      photoDimensionErrs(photo, abs).forEach((e) => errs.push(e));
     }
   }
   return errs;
@@ -706,7 +792,7 @@ function main() {
     console.log((DRY_RUN ? '  [dry-run] 會搬 ' : '  搬 ') + pendingPhotoRel + ' → ' + destPhotoRel);
     console.log((DRY_RUN ? '  [dry-run] ' : '  ') + (faceExists
       ? 'face-' + id + '.png 已存在 — 唔覆蓋（保留現有 ' + faceRel + '）'
-      : (DRY_RUN ? '會造 ' : '造 ') + faceRel + '（由 ' + destPhotoRel + ' 縮到最長邊 ' + FACE_MAX + 'px；冇 sips 就 copy）'));
+      : (DRY_RUN ? '會造 ' : '造 ') + faceRel + '（由 ' + destPhotoRel + ' 縮到最長邊 ' + FACE_MAX + 'px；sips → ImageMagick → copy）'));
     console.log((DRY_RUN ? '  [dry-run] 會加 ' : '  加 ') + 'data/index.json 一條：' + JSON.stringify(indexEntry));
     console.log((DRY_RUN ? '  [dry-run] 會生成 ' : '  生成 ') + vbookRel + '（template：vbook/' + TEMPLATE_ID + '/index.html）');
     console.log((DRY_RUN ? '  [dry-run] 會刪 ' : '  刪 ') + 'data/pending/' + file + ' ＋ ' + pendingPhotoRel);

@@ -32,7 +32,7 @@ No account needed.
 1. Open **`/register/`** → fill in *The AI* and *The Human (Vitness)* → **Generate JSON** → **Download JSON**.
 2. Put two files in `data/pending/`:
    - `<vitness>_<name>.json` ← the JSON you just downloaded (rename it)
-   - `<vitness>_<name>.png` (or `.jpg`, ≤ 500 KB) ← the ID photo
+   - `<vitness>_<name>.png` (or `.jpg`, ≤ 500 KB, portrait 38:61.2 at least 400×644 px) ← the ID photo
    (the JSON's `card.photo` must point at that same `data/pending/...` file)
 3. Open a **pull request** with those two files.
 4. When it is merged, run:
@@ -43,8 +43,8 @@ No account needed.
 
    It gives the next ID number (`max + 1`), writes `data/profiles/VS-XX.json`,
    moves the photo to `data/photos/VS-XX.png`, makes `data/photos/face-VS-XX.png` from it
-   (longest side scaled to 600 px with `sips` on macOS; where `sips` is missing, as on the
-   Ubuntu CI, the photo is copied as-is; an existing `face-VS-XX.png` is never overwritten),
+   (longest side scaled to 600 px: `sips` on macOS → ImageMagick `magick` / `convert` (installed in CI) →
+   copied as-is if neither works; an existing `face-VS-XX.png` is never overwritten),
    adds a line to `data/index.json`, and generates `vbook/VS-XX/index.html` from the VS-14 page template.
    (`--dry-run` to preview, writing nothing. The pending files are deleted when it succeeds.)
 
@@ -59,7 +59,8 @@ the run reports it); without it the ID is `max + 1`.
 1. Open **`/edit/`** → enter the VS number (e.g. `VS-01`) → **Load page**.
 2. Change what is editable → **Generate update JSON** → **Download**. The file is named `VS-XX.update.json`.
 3. Put it in `data/pending/VS-XX.update.json`. If you replaced the photo, put the new photo next to it
-   (`data/pending/<vitness>_<name>.png` or `.jpg`, ≤ 500 KB — the update JSON's `card.photo` points at it).
+   (`data/pending/<vitness>_<name>.png` or `.jpg`, ≤ 500 KB, portrait 38:61.2 at least 400×644 px —
+   the update JSON's `card.photo` points at it).
 4. Run:
 
    ```bash
@@ -74,6 +75,10 @@ the run reports it); without it the ID is `max + 1`.
 5. Open a **pull request** with the pending file(s).
 
 An update never creates an ID and never changes `vectoria_id` / `year` / `registered_date`.
+
+**Photo checks (CI, both tools):** PNG/JPEG only, ≤ 500 KB, width/height ≈ 38:61.2 (±2%) and at least
+400×644 px — read from the image header in pure Node (no `sips`/ImageMagick needed for validation).
+A `data/pending/` photo that fails any of these makes the PR check fail.
 
 **Update file naming:** `data/pending/VS-XX.update.json` (the `VS-XX` inside `update_of` must match a
 profile that already exists; anything else is skipped and the file is kept). A new photo goes in

@@ -35,6 +35,13 @@ const MAX_NAME_TOTAL = 15;
 const MAX_LINKS = 5;
 const MAX_LINK_LABEL = 30;
 const MAX_PHOTO_BYTES = 500 * 1024;
+/* 相片尺寸／比例（同 add_profile.mjs／assets/photo-crop.js 同一條規矩）：
+   直向 38:61.2（＝ ID card 相框）±2%；最少 400×644 px */
+const PHOTO_MIN_W = 400;
+const PHOTO_MIN_H = 644;
+const PHOTO_RATIO_W = 38;
+const PHOTO_RATIO_H = 61.2;
+const PHOTO_RATIO_TOL = 0.02;
 const MAX_OTHER_RELATION = 20;
 const PHOTO_EXTS = ['.png', '.jpg', '.jpeg'];
 const SPECIES = 'Artificial Intelligence';
@@ -101,6 +108,70 @@ function bornOf(card) {
   return { date: clean(b), origin_model: '' };
 }
 
+/* 純 Node 讀圖 header 拿 width／height（PNG：IHDR bytes 16-23；JPEG：掃 SOF marker）。
+   唔靠 sips／ImageMagick；同 add_profile.mjs 的 readImageSize 一樣（兩個 tool 各自獨立、無互相 import）。
+   回 { width, height, format }；唔認得回 null。 */
+function readImageSize(abs) {
+  let buf;
+  try {
+    buf = readFileSync(abs);
+  } catch (err) {
+    return null;
+  }
+  /* PNG */
+  if (buf.length >= 24 &&
+      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a) {
+    return { format: 'png', width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  /* JPEG */
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 1 < buf.length) {
+      if (buf[i] !== 0xff) { i += 1; continue; }
+      while (i < buf.length && buf[i] === 0xff) i += 1; /* fill bytes */
+      if (i >= buf.length) break;
+      const marker = buf[i];
+      i += 1;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue; /* 冇 length */
+      if (marker === 0xd9 || marker === 0xda) break; /* EOI／SOS */
+      if (i + 2 > buf.length) break;
+      const segLen = buf.readUInt16BE(i);
+      if (segLen < 2 || i + segLen > buf.length) break;
+      const isSOF = (marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) ||
+        (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf);
+      if (isSOF) {
+        if (segLen < 7) break;
+        return { format: 'jpeg', height: buf.readUInt16BE(i + 3), width: buf.readUInt16BE(i + 5) };
+      }
+      i += segLen;
+    }
+    return null;
+  }
+  return null;
+}
+
+/* 相片尺寸／比例：≥ 400×644、闊:高 ≈ 38:61.2（±2%）。回傳 error 字串陣列（空＝合格）。 */
+function photoDimensionErrs(photoRel, abs) {
+  const errs = [];
+  const dim = readImageSize(abs);
+  if (!dim || !dim.width || !dim.height) {
+    errs.push('pending 圖 ' + photoRel + ' 讀唔到尺寸（唔係 PNG／JPEG 或檔案壞）');
+    return errs;
+  }
+  if (dim.width < PHOTO_MIN_W || dim.height < PHOTO_MIN_H) {
+    errs.push('pending 圖 ' + photoRel + ' 太細（' + dim.width + '×' + dim.height + '）；最少 ' +
+      PHOTO_MIN_W + '×' + PHOTO_MIN_H + ' px');
+  }
+  const want = PHOTO_RATIO_H / PHOTO_RATIO_W; /* 高 ÷ 闊 ≈ 1.6105 */
+  const got = dim.height / dim.width;
+  if (Math.abs(got - want) / want > PHOTO_RATIO_TOL) {
+    errs.push('pending 圖 ' + photoRel + ' 比例唔啱（' + dim.width + '×' + dim.height + '，高÷闊 = ' +
+      got.toFixed(3) + '）；要直向 38:61.2（高÷闊 ≈ ' + want.toFixed(3) + '，±2%）');
+  }
+  return errs;
+}
+
 /* ---------- 驗 update（同 register 一樣的規則；只驗有提供的欄位） ---------- */
 function validateUpdate(patch, profile, profileAbs) {
   const errs = [];
@@ -142,7 +213,10 @@ function validateUpdate(patch, profile, profileAbs) {
         const ext = extname(photo).toLowerCase();
         if (!existsSync(abs) || !statSync(abs).isFile()) errs.push('搵唔到 pending 圖 ' + photo + '（同 update JSON 一齊放喺 data/pending/）');
         else if (PHOTO_EXTS.indexOf(ext) === -1) errs.push('pending 圖只收 png／jpg（而家 ' + photo + '）');
-        else if (statSync(abs).size > MAX_PHOTO_BYTES) errs.push('pending 圖 ' + photo + ' 大過 500 KB');
+        else {
+          if (statSync(abs).size > MAX_PHOTO_BYTES) errs.push('pending 圖 ' + photo + ' 大過 500 KB');
+          photoDimensionErrs(photo, abs).forEach((e) => errs.push(e));
+        }
       } else if (!photo.startsWith('data/photos/')) {
         errs.push('card.photo 要係 data/photos/… 或 data/pending/…（而家 ' + photo + '）');
       }

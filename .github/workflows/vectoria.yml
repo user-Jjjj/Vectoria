@@ -2,17 +2,20 @@ name: Vectoria registry
 
 # 兩個入口，都只睇 data/pending/**（其他改動唔觸發）：
 #  1) pull_request → 驗（唔寫檔）：
-#       · node tools/add_profile.mjs --dry-run   （新登記：schema／相片／撞名…）
-#       · node tools/apply_update.mjs --dry-run  （更新：欄位規則／固定欄／改檔權限…）
+#       · node tools/add_profile.mjs --dry-run   （新登記：schema／相片尺寸・比例・大細／撞名…）
+#       · node tools/apply_update.mjs --dry-run  （更新：欄位規則／固定欄／相片尺寸・比例／改檔權限…）
 #       · node tools/ci_check_author.mjs         （PR 作者 GitHub 帳 == profile 的 meta.github）
 #     任何一個 fail → workflow fail（PR 紅）。
-#  2) push 去 main（PR merge 之後）→ 真跑 tools：
+#  2) push 去 main（PR merge 之後）→ 真跑 tools（runs-on ubuntu-latest）：
+#       · 裝 ImageMagick（ubuntu 冇 macOS 嘅 sips；add_profile 的 makeFace 用 magick／convert 縮 face）
 #       · ci_stamp_author.mjs   新登記補 meta.github = 合併的 PR 作者
 #       · add_profile.mjs       決定新號（現有 index 最大 +1）＋ 寫 data/profiles/VS-XX.json ＋ 搬相去
 #                               data/photos/VS-XX.<ext> ＋ 生成 vbook/VS-XX/index.html ＋ index 加一條
 #       · apply_update.mjs      edit 的 *.update.json → 改 profile／換相／meta.status_updated／index 同步
 #       · add_profile.mjs --rebuild-index   再由 profiles 重砌一次 index（保證同 profile 一致）
 #       · git add → commit（github-actions[bot]，message 有 [skip ci]）→ push 回 main
+#       · gh pr comment <PR>：喺合併的 PR 留 comment 報新 VS 號＋ V-book link（Q8）；
+#         拎唔到 PR（直接 push 去 main）就 skip。
 #     → 唔會 loop：commit 帶 [skip ci]；而且 GITHUB_TOKEN push 本身唔會再觸發 workflow。
 # 之後 GitHub Pages（main / root）自己 re-build，新證／更新自然出現。
 
@@ -61,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: read
+      pull-requests: write   # gh api 反查 PR 作者／號（read）＋ gh pr comment 留 comment（write）
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -71,17 +74,25 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Resolve merged PR author (for meta.github on new registrations)
+      - name: Install ImageMagick (face resize — ubuntu 冇 macOS 的 sips)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
+      - name: Resolve merged PR author + number (meta.github on new registrations; PR comment)
         id: pr
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
           AUTHOR=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '.[0].user.login // empty' 2>/dev/null)
+          NUMBER=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '.[0].number // empty' 2>/dev/null)
           set -e
           AUTHOR=$(printf '%s' "$AUTHOR" | tr -d '\r\n')
+          NUMBER=$(printf '%s' "$NUMBER" | tr -d '\r\n')
           echo "author=${AUTHOR}" >> "$GITHUB_OUTPUT"
-          echo "Merged PR author: ${AUTHOR:-（none — 可能係直接 push 去 main）}"
+          echo "number=${NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "Merged PR author: ${AUTHOR:-（none — 可能係直接 push 去 main）}　PR number: ${NUMBER:-（none）}"
 
       - name: Stamp meta.github on new registrations
         env:
@@ -95,13 +106,70 @@ jobs:
           node tools/add_profile.mjs --rebuild-index
 
       - name: Commit and push (github-actions[bot])
+        id: commit
         run: |
+          COMMITTED=false
+          ADDED=""
+          MODIFIED=""
           if [ -z "$(git status --porcelain)" ]; then
             echo "Nothing to commit."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            # 新造出／改過的 VS 號（由 staged diff 拎，唔靠 HEAD~1 — checkout 預設 shallow）
+            ADDED=$(git diff --cached --name-only --diff-filter=A -- 'data/profiles/VS-*.json' \
+              | sed -E 's#^.*/(VS-[0-9]+)\.json$#\1#' | sort -u | tr '\n' ' ' | sed -E 's/ +$//')
+            MODIFIED=$(git diff --cached --name-only --diff-filter=M -- 'data/profiles/VS-*.json' \
+              | sed -E 's#^.*/(VS-[0-9]+)\.json$#\1#' | sort -u | tr '\n' ' ' | sed -E 's/ +$//')
+            echo "New VS: ${ADDED:-（none）}　Updated VS: ${MODIFIED:-（none）}"
+            git commit -m "Vectoria: apply data/pending [skip ci]"
+            git push origin HEAD:main
+            COMMITTED=true
+          fi
+          echo "committed=${COMMITTED}" >> "$GITHUB_OUTPUT"
+          echo "added=${ADDED}" >> "$GITHUB_OUTPUT"
+          echo "modified=${MODIFIED}" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on merged PR — Q8 report (new VS number + V-book link)
+        if: steps.commit.outputs.committed == 'true' && steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          ADDED_IDS: ${{ steps.commit.outputs.added }}
+          MODIFIED_IDS: ${{ steps.commit.outputs.modified }}
+        run: |
+          SITE="https://user-jjjj.github.io/Vectoria"
+          BODY_FILE="$RUNNER_TEMP/vectoria-pr-comment.md"
+          : > "$BODY_FILE"
+          if [ -n "$ADDED_IDS" ]; then
+            {
+              echo "✅ 已登記 — 你的證已出現在 V-book："
+              echo "✅ Registered — your certificate is now in the V-book:"
+              echo ""
+              for id in $ADDED_IDS; do
+                echo "- ${id}：${SITE}/vbook/${id}/"
+              done
+              echo ""
+              echo "V-book: ${SITE}/vbook/"
+            } >> "$BODY_FILE"
+          fi
+          if [ -n "$MODIFIED_IDS" ]; then
+            if [ -s "$BODY_FILE" ]; then echo "" >> "$BODY_FILE"; fi
+            {
+              echo "✅ 已更新 — 你的證已更新："
+              echo "✅ Updated — your certificate has been updated:"
+              echo ""
+              for id in $MODIFIED_IDS; do
+                echo "- ${id}：${SITE}/vbook/${id}/"
+              done
+            } >> "$BODY_FILE"
+          fi
+          if [ ! -s "$BODY_FILE" ]; then
+            echo "冇新登記／更新（可能淨係清 pending）— 唔留 comment。"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Vectoria: apply data/pending [skip ci]"
-          git push origin HEAD:main
+          echo "---- PR #${PR_NUMBER} comment ----"
+          cat "$BODY_FILE"
+          gh pr comment "$PR_NUMBER" --body-file "$BODY_FILE" || \
+            echo "::warning::gh pr comment 失敗（PR #${PR_NUMBER}）— commit／push 已完成，只係少咗個 comment。"

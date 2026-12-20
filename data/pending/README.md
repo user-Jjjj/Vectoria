@@ -70,6 +70,8 @@ node tools/apply_update.mjs             # 真跑
 - **直向 38:61.2**（＝ ID card 相框 `.vf-portrait`：闊 38cqw、高 61.2cqw；≈ 95:153）；來源要 ≥ **400×644 px**；**PNG／JPG**；**原圖 ≤ 20 MB**（唔使用戶自己壓）。
 - 上傳後出 38:61.2 直向框：拖框移動、拖右下角縮放（保持比例）、框外遮罩、photo 格即時見 low-res 定稿。來源已經係 400 闊（最細）就鎖定，handle 隱藏＋說明。
 - 出圖：闊 = `min(800, 裁切區自然闊)`（保證 ≥ 400），高 = 闊 × 61.2/38（400×644 … 800×1288）；**裁切後自動壓到 ≤ 500 KB**（先逐步降 JPEG quality，仍然超就縮輸出闊，最細 400），用戶唔使理。
+- **CI／script 驗相（`add_profile.mjs` 同 `apply_update.mjs` 一樣）**：用純 Node 讀圖 header（PNG：IHDR bytes 16-23；JPEG：掃 SOF marker）拿闊／高，唔使 `sips`／ImageMagick；
+  `data/pending/` 的相要 **≤ 500 KB、≥ 400×644 px、闊:高 ≈ 38:61.2（±2%）**，唔合格就報錯、pending 保留（PR 紅）。
 
 ## GitHub Actions 自動化（`.github/workflows/vectoria.yml`）
 
@@ -84,11 +86,13 @@ node tools/apply_update.mjs             # 真跑
 - 任何一個 fail → PR workflow 紅。
 
 **2) `push` 去 `main` → 真跑（PR merge 之後）**
-- `gh api repos/<repo>/commits/<sha>/pulls` 反查合併的 PR 作者 → `ci_stamp_author.mjs` 把作者寫入新登記 pending 的 `meta.github`（已有就唔蓋；反查唔到／直接 push 就唔補）
+- 裝 ImageMagick（`apt-get install -y imagemagick`）：ubuntu 冇 macOS 的 `sips`；`add_profile.mjs` 的 `makeFace()` 順序試 `sips` → `magick` → `convert` → 都唔得就 copy 唔縮
+- `gh api repos/<repo>/commits/<sha>/pulls` 反查合併的 PR 作者＋號碼 → `ci_stamp_author.mjs` 把作者寫入新登記 pending 的 `meta.github`（已有就唔蓋；反查唔到／直接 push 就唔補）
 - `node tools/add_profile.mjs` → 給號（現有 index 最大 +1）、寫 `data/profiles/VS-XX.json`、搬相去 `data/photos/VS-XX.<ext>`、生成 `vbook/VS-XX/index.html`、index 加一條
 - `node tools/apply_update.mjs` → 套 `*.update.json`（改 profile、換相、`meta.status_updated`、index 同步）
 - `node tools/add_profile.mjs --rebuild-index` → 再由 profiles 重砌 index（保證一致）
 - `github-actions[bot]` commit（message 有 `[skip ci]`）→ `git push origin HEAD:main`
+- **Q8**：commit／push 之後喺合併的 PR 留 comment（`gh pr comment <PR> --body-file …`）：新造出的 `VS-XX` ＋ `https://user-jjjj.github.io/Vectoria/vbook/VS-XX/` link（更新就報改過的號）；有新登記／更新才留，冇 PR（直接 push main）就 skip
 - 唔會 loop：`[skip ci]` ＋ `GITHUB_TOKEN` push 本身唔會再觸發 workflow
-- 權限：job `apply` 要 `permissions: contents: write`（push 用 `secrets.GITHUB_TOKEN`）＋ `pull-requests: read`（`gh api` 反查 PR 作者）
+- 權限：job `apply` 要 `permissions: contents: write`（push 用 `secrets.GITHUB_TOKEN`）＋ `pull-requests: write`（`gh api` 反查 PR 作者／號＋`gh pr comment`）
 - 之後 GitHub Pages（main / root）自己 re-build。
