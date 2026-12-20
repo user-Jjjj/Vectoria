@@ -7,6 +7,7 @@
 
   /* ---- rules（與 CI 驗證同一套數字） ---- */
   var MAX_NAME_TOTAL = 15;        /* zh + latin 合計 */
+  var MAX_STORY = 6000;           /* page.story 上限 6000 字（中英同一上限；story_en 工具端同樣 ≤6000，兩個語言各自計） */
   var MAX_BIO = 120;              /* claim.text（bio）上限 120 字；V-book 卡只顯示頭 25 字（app.js） */
   var MAX_LINKS = 5;
   var MAX_LINK_LABEL = 30;
@@ -166,6 +167,10 @@
     if (claimText.length > MAX_BIO) {
       err('claim-text', 'Claim sentence (bio): at most ' + MAX_BIO + ' characters (now ' + claimText.length + ').');
     }
+    var storyText = clean(els.story.value);
+    if (storyText.length > MAX_STORY) {
+      err('story', 'Story: at most ' + MAX_STORY + ' characters (now ' + storyText.length + ').');
+    }
 
     if (RELATIONS.indexOf(els.relation.value) === -1) {
       err('relation', 'Relationship: choose one.');
@@ -263,6 +268,12 @@
       var b = els.claimText.value.length;
       bioEl.textContent = b + '/' + MAX_BIO;
       bioEl.classList.toggle('is-full', b >= MAX_BIO);
+    }
+    var storyEl = $('count-story');
+    if (storyEl && els.story) {
+      var st = els.story.value.length;
+      storyEl.textContent = st + '/' + MAX_STORY;
+      storyEl.classList.toggle('is-full', st >= MAX_STORY);
     }
   }
 
@@ -590,8 +601,9 @@
       });
     });
 
-    /* bio（claim sentence）計數 */
+    /* bio（claim sentence）＋ story 計數 */
     if (els.claimText) els.claimText.addEventListener('input', updateCounts);
+    if (els.story) els.story.addEventListener('input', updateCounts);
 
     /* Relation「Other」→ 自由文字欄 */
     els.relation.addEventListener('change', function () {

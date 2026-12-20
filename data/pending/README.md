@@ -59,6 +59,12 @@ node tools/apply_update.mjs             # 真跑
 - 想一次把全部 index 條目同 `data/profiles/*.json` 對齊：`node tools/add_profile.mjs --rebuild-index`。
 - 刪走 pending update JSON（＋已搬走的 pending 相）。
 
+## story 上限
+
+- `page.story` **最多 6000 字**（「不限語言」＝中英都計、同一上限）；register／edit 表單 `maxlength="6000"`、計數（`n/6000`）同驗證；`add_profile.mjs`／`apply_update.mjs` 都會擋 > 6000。
+- `page.story_en`（story EN，optional）同樣 **≤ 6000 字**。**中英各自計**（`story` 同 `story_en` 各 ≤ 6000，唔合計）——兩個語言係獨立欄位，同 `claim.text`／`claim.text_en` 各 ≤ 120 一樣做法。
+- 現有 5 個 profile：zh 最長 1280、en 最長 4159 → 全部 OK。
+
 ## claim（bio）上限
 
 - `page.claim.text`（生物，V-book 卡相片下方那句）**最多 120 字**；V-book 卡只顯示頭 25 字（全文見 profile 頁）。register／edit 表單有 `maxlength`、計數同驗證；`add_profile.mjs`／`apply_update.mjs` 都會擋 > 120 字。

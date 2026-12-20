@@ -238,6 +238,9 @@ function validateUpdate(patch, profile, profileAbs) {
         if (clean(c.text_en) && clean(c.text_en).length > 120) errs.push('page.claim.text_en（bio EN）最多 120 字（而家 ' + clean(c.text_en).length + ' 字）');
       }
     }
+    /* story／story_en：各 ≤ 6000 字（中英同一上限；兩個語言各自計，唔合計） */
+    if (page.story !== undefined && clean(page.story).length > 6000) errs.push('page.story 最多 6000 字（而家 ' + clean(page.story).length + ' 字）');
+    if (page.story_en !== undefined && clean(page.story_en).length > 6000) errs.push('page.story_en（story EN）最多 6000 字（而家 ' + clean(page.story_en).length + ' 字）');
     if (page.email !== undefined && clean(page.email) && !isEmail(page.email)) errs.push('page.email 格式唔啱');
     if (page.website !== undefined && clean(page.website) && !isHttpUrl(page.website)) errs.push('page.website 要 http(s):// 開頭');
     if (page.links !== undefined) {
