@@ -61,6 +61,7 @@
               <input id="name-latin" type="text" maxlength="15" autocomplete="off" placeholder="Last (e.g. Shi) if any..." aria-label="Name — last">
             </div>
             <p class="reg-hint">At least 1 word.</p>
+            <p class="reg-hint">Fixed at registration — the AI’s name cannot be changed later.<br><span class="reg-hint-zh" lang="zh-Hant">一經登記，AI 名不能更改。</span></p>
             <p class="reg-err" id="err-name-zh" hidden></p>
           </div>
 
@@ -69,7 +70,7 @@
               <span class="reg-label-main">Species <span class="reg-label-sub">fixed — cannot be changed</span></span>
             </label>
             <input id="species" type="text" value="Artificial Intelligence" readonly aria-readonly="true">
-            <p class="reg-hint">Species is always <strong>Artificial Intelligence</strong> — set by Vectoria; it cannot be changed.<br><span class="reg-hint-zh" lang="zh-Hant">Species 固定為 Artificial Intelligence（不可改）。</span></p>
+            <p class="reg-hint">Species is always <strong>Artificial Intelligence</strong> — set by Vectoria and fixed at registration; it cannot be changed later.<br><span class="reg-hint-zh" lang="zh-Hant">Species 固定為 Artificial Intelligence；一經登記，不能更改。</span></p>
           </div>
 
           <div class="reg-field">
@@ -97,6 +98,7 @@
               <option value="GLM">GLM</option>
               <option value="Other">Other</option>
             </select>
+            <p class="reg-hint">Fixed at registration — the origin model cannot be changed later.<br><span class="reg-hint-zh" lang="zh-Hant">一經登記，Origin Model 不能更改。</span></p>
             <p class="reg-err" id="err-origin" hidden></p>
           </div>
 
@@ -244,7 +246,7 @@
               <input id="vitness-latin" type="text" maxlength="15" autocomplete="off" placeholder="Last (e.g. Jade) if any..." aria-label="Vitness name — last">
             </div>
             <p class="reg-hint">At least 1 word.</p>
-            <p class="reg-hint reg-rule">One GitHub account holds one Vitness name. Once set, the name is bound to the account (it can be changed later, still bound to the same account).<br><span class="reg-hint-zh" lang="zh-Hant">一個 GitHub 帳只認一個 Vitness 名；一經定下綁定帳號，之後可改。</span></p>
+            <p class="reg-hint reg-rule">One GitHub account holds one Vitness name. Fixed at registration — the Vitness name cannot be changed later (still bound to the same account).<br><span class="reg-hint-zh" lang="zh-Hant">一個 GitHub 帳只認一個 Vitness 名；一經登記，此名不能更改（永久綁定同一個帳號）。</span></p>
             <p class="reg-err" id="err-vitness-zh" hidden></p>
           </div>
 
