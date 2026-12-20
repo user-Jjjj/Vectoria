@@ -588,7 +588,7 @@
   will-change: transform;
 }
 
-/* 背面：CSS 簡證面（v6：背面 fx 層見下面 .back-fx；默認版本 D＝海底地形圖；正面唔受影響） */
+/* 背面：CSS 簡證面（v6：背面 fx 層見下面 .back-fx；默認版本 E＝暗海圖「更少、更暗、更神秘」；正面唔受影響） */
 .card-face--back {
   transform: rotateY(180deg);
   display: flex;
@@ -605,10 +605,15 @@
     linear-gradient(150deg, #10132c 0%, #1b1b50 55%, #2a1a5e 100%);
 }
 
-/* ---------- 背面 fx 層（四個版本，跟 <body data-back> 切換） ----------
-   版本 D（默認，body[data-back="d"] 或無屬性；URL ?back=d 由 profile.js 寫入）：
-     海底地形圖／海圖——等深線（isobaths）＋測深點＋經緯格網＋邊緣刻度＋ VECTOR STRAIT，
-     保留中央 logo 水印 V（id-v-logo.png，opacity 0.10，在 contour 之上、字之下）。
+/* ---------- 背面 fx 層（五個版本，跟 <body data-back> 切換） ----------
+   版本 E（默認，body[data-back="e"] 或無屬性；URL ?back=e 由 profile.js 寫入）：
+     暗海圖（back-contours-e.svg）：等深線 27 條（27–35 範圍）、線超細（0.6–0.9）、opacity 0.06–0.14；
+     格網 opacity 0.05、邊緣刻度極細極淡；無地名、無經緯文字；測深數字 4 個（opacity ≤0.35）＋ 8 個無字標記；
+     保留海峽形狀；中央 V 水印已移除，改為右下角細 V mark（.card-face--back::after，opacity 0.13）；
+     留白：.back-fx__contours 邊緣 mask 淡出 ＋ .back-fx::after 暗暈（字區）＋ 暗角 ＋ 一層薄霧。
+   版本 D（body[data-back="d"]；URL ?back=d）：
+     完整海底地形圖／海圖——等深線 73 條＋測深點＋經緯格網＋邊緣刻度＋ VECTOR STRAIT＋經緯文字，
+     不回 mask／暗暈，保留舊樣（back-contours.svg）。
    版本 A（body[data-back="a"]；URL ?back=a）：淡網點（13px、白 8.5%）＋ 中央 logo 水印 V。
    版本 B（body[data-back="b"]；URL ?back=b）：跟正面同一套——
      同心信標環（同正面一樣以右上 93.4% 6.86% 為中心）＋ 點陣 V 水印（id-v-mask.png 做 mask）
@@ -616,7 +621,7 @@
    版本 C（body[data-back="c"]；URL ?back=c）：海浪波紋＋星星座標散點，保留中央 logo 水印 V（見下面 C 區）。
    圖層：.card-face--back 有 transform（自成一 stacking context），所以 z-index:-1 只會
    蓋住卡面底色、喺所有文字下面（文字／card-fx／card-sheen 的次序不變）。
-   .back-fx 內部靠 DOM 次序：__contours 排第一 → 水印 __logo 疊在等深線之上。 */
+   .back-fx 內部靠 DOM 次序：__contours 排第一 → 水印 __logo 疊在等深線之上 → ::after 暗暈疊最頂（仍在字下）。 */
 .back-fx {
   position: absolute;
   inset: 0;
@@ -626,12 +631,43 @@
 }
 .back-fx > span { position: absolute; display: block; pointer-events: none; }
 
-/* D：海底地形海圖（back-contours.svg，viewBox 1085×664 同卡比例一樣 → 跟卡縮放）
-   默認圖層：等深線＋測深點＋經緯格＋刻度；窄屏（≤420px）換疏版 back-contours-m.svg。 */
+/* E：暗海圖（back-contours-e.svg，viewBox 1085×664 同卡比例一樣 → 跟卡縮放）
+   默認圖層：稀疏等深線＋少量測深＋極淡格網；窄屏（≤420px）換 E 疏版 back-contours-e-m.svg。
+   邊緣 mask 淡出（線喺邊位融走）＋ ::after 暗暈（見下）。 */
 .back-fx > .back-fx__contours {
   inset: 0;
-  background: url("back-contours.svg") center / 100% 100% no-repeat;
+  background: url("back-contours-e.svg") center / 100% 100% no-repeat;
+  -webkit-mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, #000 36%, rgba(0, 0, 0, 0.58) 72%, transparent 100%);
+  mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, #000 36%, rgba(0, 0, 0, 0.58) 72%, transparent 100%);
 }
+/* D：舊樣完整版，唔受 mask 影響（body[data-back="d"]；URL ?back=d） */
+body[data-back="d"] .back-fx > .back-fx__contours {
+  background-image: url("back-contours.svg");
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* E 專用：暗暈（字區淡走）＋ 邊緣暗角 ＋ 一層薄霧；A/B/C/D 唔要 */
+.back-fx::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    /* back-top（品牌／證號）字區 */
+    radial-gradient(ellipse 86% 16% at 50% 5%, rgba(8, 10, 28, 0.88) 0%, rgba(8, 10, 28, 0.62) 50%, rgba(8, 10, 28, 0) 100%),
+    /* back-mid（Name／始／Arche）字區 */
+    radial-gradient(ellipse 30% 26% at 21% 46%, rgba(8, 10, 28, 0.9) 0%, rgba(8, 10, 28, 0.64) 46%, rgba(8, 10, 28, 0) 100%),
+    /* back-bottom（bio／meta）字區 */
+    radial-gradient(ellipse 92% 30% at 44% 93%, rgba(8, 10, 28, 0.92) 0%, rgba(8, 10, 28, 0.66) 50%, rgba(8, 10, 28, 0) 100%),
+    /* 邊緣暗角 */
+    radial-gradient(ellipse 92% 88% at 50% 48%, rgba(4, 6, 18, 0) 46%, rgba(4, 6, 18, 0.38) 80%, rgba(4, 6, 18, 0.72) 100%),
+    /* 一層薄霧 */
+    linear-gradient(162deg, rgba(146, 192, 255, 0.05) 0%, rgba(146, 192, 255, 0) 38%, rgba(158, 176, 255, 0.04) 100%);
+}
+body[data-back="a"] .back-fx::after,
+body[data-back="b"] .back-fx::after,
+body[data-back="c"] .back-fx::after,
+body[data-back="d"] .back-fx::after { content: none; }
 
 /* A：淡網點（13px、白 8.5%），邊緣慢慢淡出（只有 A 開） */
 .back-fx > .back-fx__dots {
@@ -642,8 +678,12 @@
   -webkit-mask-image: radial-gradient(120% 100% at 50% 45%, #000 32%, rgba(0, 0, 0, 0.35) 100%);
   mask-image: radial-gradient(120% 100% at 50% 45%, #000 32%, rgba(0, 0, 0, 0.35) 100%);
 }
-/* A：中央水印 V（正面同一個 id-v-logo.png，放大、淡到 10%） */
-.back-fx__logo {
+/* A／C／D：中央水印 V（正面同一個 id-v-logo.png，放大、淡到 10%）；E 唔要（改為右下角細 mark） */
+.back-fx__logo { display: none; }
+body[data-back="a"] .back-fx__logo,
+body[data-back="c"] .back-fx__logo,
+body[data-back="d"] .back-fx__logo {
+  display: block;
   left: 50%;
   top: 50%;
   width: 34cqw;
@@ -652,6 +692,23 @@
   background: url("id-v-logo.png") center / contain no-repeat;
   opacity: 0.10;
 }
+/* E：右下角細 V mark（含蓄版，opacity 0.13）；疊在暗暈之上、文字之下（同一 negative z-index 層，DOM 次序在 .back-fx 之後） */
+.card-face--back::after {
+  content: "";
+  position: absolute;
+  right: 5.2cqw;
+  bottom: 4.4cqw;
+  width: clamp(24px, 6.4cqw, 38px);
+  aspect-ratio: 402 / 334;
+  background: url("id-v-logo.png") center / contain no-repeat;
+  opacity: 0.13;
+  pointer-events: none;
+  z-index: -1;
+}
+body[data-back="a"] .card-face--back::after,
+body[data-back="b"] .card-face--back::after,
+body[data-back="c"] .card-face--back::after,
+body[data-back="d"] .card-face--back::after { content: none; }
 
 /* B 專用圖層：默認收埋 */
 .back-fx > .back-fx__grid,
@@ -852,8 +909,11 @@ body[data-back="b"] .back-vmark {
     gap: 3px 6px;
   }
   .back-status { padding: 1px 6px; }
-  /* 窄卡：換「疏版」等深線（線少、字大），唔好太密太花 */
+  /* 窄卡：換 E 疏版等深線（線少、線粗少少、字大），唔好太密太花 */
   .back-fx > .back-fx__contours {
+    background-image: url("back-contours-e-m.svg");
+  }
+  body[data-back="d"] .back-fx > .back-fx__contours {
     background-image: url("back-contours-m.svg");
   }
 }

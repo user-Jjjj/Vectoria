@@ -10,14 +10,15 @@
   })();
   var DATA_URL = '../../data/profiles/' + PAGE_ID + '.json';
 
-  /* 背面版本：默認 D（海底地形圖／海圖：等深線＋測深點＋經緯格網＋刻度＋中央 logo 水印 V）；
+  /* 背面版本：默認 E（暗海圖「更少、更暗、更神秘」：稀疏等深線＋4 個測深數字＋淡格網＋暗暈；無地名無經緯文字）；
      ?back=a 或 <body data-back="a"> → A（淡網點＋水印 V）；
      ?back=b 或 data-back="b" → B（同心信標環＋點陣 V 水印＋細網格＋back-top 細 V mark）；
-     ?back=c 或 data-back="c" → C（海浪波紋＋星星座標散點＋中央 logo 水印 V）。
-     URL 冇 back= 就寫 data-back="d"（HTML 的默認都係 D；寫入後 CSS 唔使靠「無屬性」狀態）。 */
+     ?back=c 或 data-back="c" → C（海浪波紋＋星星座標散點＋中央 logo 水印 V）；
+     ?back=d 或 data-back="d" → D（完整海底地形圖／海圖：73 條等深線＋測深點＋經緯格網＋刻度＋文字）。
+     URL 冇 back= 就寫 data-back="e"（HTML 的默認都係 E；寫入後 CSS 唔使靠「無屬性」狀態）。 */
   (function () {
-    var m = /[?&]back=([abcd])(?:&|#|$)/i.exec(String(window.location.search || ''));
-    if (document.body) document.body.setAttribute('data-back', m ? m[1].toLowerCase() : 'd');
+    var m = /[?&]back=([abcde])(?:&|#|$)/i.exec(String(window.location.search || ''));
+    if (document.body) document.body.setAttribute('data-back', m ? m[1].toLowerCase() : 'e');
   })();
 
   /* claim.state → 頁上記號（schema v0.3；頁面用英文 state，不用中文記號） */
