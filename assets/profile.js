@@ -795,8 +795,22 @@
     /* 詳細 */
     applyStatus(page.status);
     applyAck(claim.state);
+    /* Acknowledged by / bio：英文先、中文後（claim.text_en 係 optional，冇就只出中文） */
     setText('bio', orDash(claim.text));
-    setText('story', orDash(page.story));
+    var bioEnEl = $('bio-en');
+    if (bioEnEl) {
+      var claimEn = clean(claim.text_en);
+      bioEnEl.textContent = claimEn;
+      bioEnEl.hidden = !claimEn;
+    }
+    /* Story：英文先、中文後（page.story_en optional） */
+    setText('story-zh', orDash(page.story));
+    var storyEnEl = $('story-en');
+    if (storyEnEl) {
+      var storyEnText = clean(page.story_en);
+      storyEnEl.textContent = storyEnText;
+      storyEnEl.hidden = !storyEnText;
+    }
     applyEmail(page.email);
     applyWebsite(page.website);
     applyLinks(page.links);

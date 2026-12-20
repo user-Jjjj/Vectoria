@@ -874,7 +874,10 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
-/* story：固定欄高＋內文超出→內部上下滾軸（同 register 的 story） */
+/* bio：英文上、中文下（.bio-pair）；bio-en 冇內容時 hidden */
+.bio-pair .bio-text + .bio-text { margin-top: 6px; }
+.bio-text[hidden], .story-part[hidden] { display: none; }
+/* story：固定欄高＋內文超出→內部上下滾軸（同 register 的 story）；英文上、中文下 */
 .story-text {
   height: 140px;
   max-height: 140px;
@@ -883,12 +886,18 @@
   background: var(--bg-soft);
   border: 1px solid var(--line);
   border-radius: 7px;
-  white-space: pre-wrap;
+  white-space: normal;
   line-height: 1.7;
   font-size: 14.5px;
   color: var(--text);
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
+}
+.story-part { white-space: pre-wrap; }
+.story-part + .story-part {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .link-list {

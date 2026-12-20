@@ -336,6 +336,9 @@ function fillTemplate(tpl, profile) {
 
   const bioText = clean(claim.text) || '—';
   const storyText = clean(page.story) || '—';
+  /* 英文（optional）：claim.text_en（bio）＋ story_en；冇就 hidden，只顯示中文 */
+  const claimEn = clean(claim.text_en);
+  const storyEn = clean(page.story_en);
 
   const emailRaw = clean(page.email);
   let emailHtml = '—';
@@ -430,8 +433,12 @@ function fillTemplate(tpl, profile) {
   field('profile-sub', /(id="profile-sub">)[^<]*(<\/p>)/, (m, a, b) => a + escapeHtml(subLine) + b);
   field('ack-mark class', /class="ack-mark ack-[^"]*" id="ack-mark"/, () => 'class="ack-mark ack-' + ackCls + '" id="ack-mark"');
   field('ack-mark text', /(id="ack-mark">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(ackLabel) + b);
-  field('bio', /(id="bio">)[^<]*(<\/p>)/, (m, a, b) => a + escapeHtml(bioText) + b);
-  field('story', /(id="story">)[^<]*(<\/div>)/, (m, a, b) => a + escapeHtml(storyText) + b);
+  field('bio', /(id="bio"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => a + escapeHtml(bioText) + b);
+  field('bio-en', /(id="bio-en"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => a + escapeHtml(claimEn) + b);
+  if (!claimEn) field('bio-en hidden', /id="bio-en" lang="en"/, () => 'id="bio-en" lang="en" hidden');
+  field('story-zh', /(id="story-zh"[^>]*>)[^<]*(<\/div>)/, (m, a, b) => a + escapeHtml(storyText) + b);
+  field('story-en', /(id="story-en"[^>]*>)[^<]*(<\/div>)/, (m, a, b) => a + escapeHtml(storyEn) + b);
+  if (!storyEn) field('story-en hidden', /id="story-en" lang="en"/, () => 'id="story-en" lang="en" hidden');
   field('email', /(<dd id="email">)[\s\S]*?(<\/dd>)/, (m, a, b) => a + emailHtml + b);
   field('website', /(<dd id="website">)[\s\S]*?(<\/dd>)/, (m, a, b) => a + websiteHtml + b);
   field('links', /(<dd id="links">)[\s\S]*?(<\/dd>)/, (m, a, b) => a + linksHtml + b);
