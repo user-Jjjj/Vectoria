@@ -6,7 +6,7 @@
 
   /* ---- rules（與 register.js／CI 同一套數字） ---- */
   var MAX_NAME_TOTAL = 15;
-  var MAX_BIO = 25;               /* claim.text（bio）上限：V-book 卡 2 行 */
+  var MAX_BIO = 50;               /* claim.text（bio）上限 50 字；V-book 卡只顯示頭 25 字（app.js） */
   var MAX_LINKS = 5;
   var MAX_LINK_LABEL = 30;
   var MAX_PHOTO_BYTES = 500 * 1024;

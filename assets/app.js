@@ -3,6 +3,7 @@
   'use strict';
 
   var INDEX_URL = '../data/index.json';
+  var BIO_CARD_CHARS = 25;   /* V-book 卡面只顯示 bio 頭 25 字（上限係 50，全文睇 hover title／profile 頁） */
 
   var state = {
     statuses: new Set(),
@@ -183,8 +184,12 @@
 
     var bio = document.createElement('p');
     bio.className = 'entry-bio entry-bio--ack';
-    bio.textContent = p.bio || 'I acknowledge';
-    if (p.bio) bio.title = p.bio;   /* 卡面 clamp 2 行；hover 可睇全文 */
+    /* 卡面只顯示頭 25 字（超過加 …）；用 Array.from 按 code point 切，避免 emoji／罕字（surrogate pair）被切半 */
+    var bioChars = Array.from(p.bio || 'I acknowledge');
+    bio.textContent = bioChars.length > BIO_CARD_CHARS
+      ? bioChars.slice(0, BIO_CARD_CHARS).join('') + '…'
+      : bioChars.join('');
+    if (p.bio) bio.title = p.bio;   /* title 保留全文，hover 可睇 */
 
     var body = document.createElement('div');
     body.className = 'entry-body';

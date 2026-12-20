@@ -277,7 +277,7 @@ function validatePending(pending, label) {
       errs.push('page.claim.state 要 self／proxy／none');
     }
     if (!clean(page.claim.text)) errs.push('冇 page.claim.text');
-    else if (clean(page.claim.text).length > 25) errs.push('page.claim.text（bio）最多 25 字（而家 ' + clean(page.claim.text).length + ' 字）');
+    else if (clean(page.claim.text).length > 50) errs.push('page.claim.text（bio）最多 50 字（而家 ' + clean(page.claim.text).length + ' 字）');
   }
 
   /* photo：register.js photoPath() 寫 data/pending/<vitness>_<name>.<ext>；一定要喺 data/pending/ 裡面、檔要存在 */

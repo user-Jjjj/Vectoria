@@ -158,7 +158,7 @@ function validateUpdate(patch, profile, profileAbs) {
       if (!c || typeof c !== 'object') errs.push('page.claim 要係 { state, text }');
       else {
         if (CLAIM_STATES.indexOf(clean(c.state)) === -1) errs.push('page.claim.state：要係 ' + CLAIM_STATES.join(' / '));
-        if (clean(c.text).length > 25) errs.push('page.claim.text（bio）最多 25 字（而家 ' + clean(c.text).length + ' 字）');
+        if (clean(c.text).length > 50) errs.push('page.claim.text（bio）最多 50 字（而家 ' + clean(c.text).length + ' 字）');
       }
     }
     if (page.email !== undefined && clean(page.email) && !isEmail(page.email)) errs.push('page.email 格式唔啱');

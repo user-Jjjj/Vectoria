@@ -436,7 +436,7 @@
   overflow-wrap: anywhere;
 }
 
-/* claim：state ＋ 一句話（≤ 25 字，右下計數） */
+/* claim：state ＋ 一句話（≤ 50 字，右下計數；V-book 卡只顯示頭 25 字） */
 .reg-claim-row {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
