@@ -98,15 +98,21 @@
     });
   }
 
+  /* 固定完整清單，對齊 register/index.html 的 #origin / #relation */
+  var FULL_ORIGINS = ['DeepSeek', 'GPT', 'Claude', 'Gemini', 'Grok', 'Kimi', 'GLM', 'Other'];
+  var FULL_RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman', 'Other'];
+
   function populateFacets(list) {
     var origins = new Map();
     var relations = new Map();
+    FULL_ORIGINS.forEach(function (v) { origins.set(norm(v), v); });
+    FULL_RELATIONS.forEach(function (v) { relations.set(norm(v), v); });
     list.forEach(function (p) {
-      if (p.origin_model) origins.set(norm(p.origin_model), String(p.origin_model));
-      if (p.relation) relations.set(norm(p.relation), String(p.relation));
+      if (p.origin_model && !origins.has(norm(p.origin_model))) origins.set(norm(p.origin_model), String(p.origin_model));
+      if (p.relation && !relations.has(norm(p.relation))) relations.set(norm(p.relation), String(p.relation));
     });
-    fillSelect(els.origin, Array.from(origins.values()).sort());
-    fillSelect(els.relation, Array.from(relations.values()).sort());
+    fillSelect(els.origin, Array.from(origins.values()));
+    fillSelect(els.relation, Array.from(relations.values()));
   }
 
   function statusBadge(status) {
