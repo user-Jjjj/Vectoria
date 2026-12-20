@@ -31,8 +31,8 @@
   flex-wrap: wrap;
   gap: clamp(16px, 4vw, 36px);
 }
-/* logo 目前是帶灰底的 PNG（alpha 全 255）→ 用圓角牌面承接，讓它看起來是故意的徽章；
-   若之後換成透明底 PNG，同一套樣式依然成立。 */
+/* logo 是透明底 1:1 PNG（V 圖＋白色 VECTORIA 字標，主體左右置中）→ 圓角牌面提供深色底，
+   讓字標與點陣 V 在牌面上讀得出來，看起來是故意的徽章；換回帶底色的 PNG 同一套樣式依然成立。 */
 .landing-logo-plate {
   display: block;
   flex: none;
