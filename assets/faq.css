@@ -1,0 +1,163 @@
+/* Vectoria demo · FAQ（/faq/）：單欄文字頁（由 FAQ_受邀者.md 轉成 HTML）
+   沿用 style.css 的變數與 .site-header；只影響 .page-faq。 */
+
+.faq-layout {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(28px, 5vw, 52px) 24px 76px;
+}
+@media (max-width: 560px) {
+  .faq-layout { padding: 26px 16px 56px; }
+}
+
+.faq-title {
+  margin: 0 0 10px;
+  font-size: clamp(22px, 3.2vw, 29px);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+/* 日期行（md 的 blockquote） */
+.faq-date {
+  margin: 0 0 22px;
+  padding: 1px 0 1px 14px;
+  border-left: 2px solid var(--indigo);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.faq-date p { margin: 0; }
+
+/* 頁內導覽（七節 anchor link） */
+.faq-toc {
+  margin: 0 0 30px;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(18, 21, 46, 0.6);
+}
+.faq-toc-title {
+  margin: 0 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--cyan);
+}
+.faq-toc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.faq-toc-list li {
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.faq-toc-list a {
+  color: #c9ccff;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.faq-toc-list a:hover,
+.faq-toc-list a:focus-visible {
+  color: #ffffff;
+  border-bottom-color: rgba(140, 150, 255, 0.5);
+}
+.faq-toc-list a:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* 正文 */
+.faq-body h2 {
+  margin: 34px 0 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: clamp(16.5px, 2.3vw, 19px);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 16px;
+}
+.faq-body h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.faq-body h3 {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.faq-body p {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  line-height: 1.9;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* md 裡獨立一行的粗體（「必填」「選填」「誰寫哪一半」）當小標籤 */
+.faq-body .faq-label {
+  margin: 14px 0 5px;
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0.5px;
+  color: #c9ccff;
+}
+.faq-body .faq-label strong { color: inherit; }
+.faq-body ul {
+  margin: 0 0 14px;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.faq-body li {
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.faq-body li::marker { color: var(--cyan); }
+.faq-body strong {
+  font-weight: 700;
+  color: #ffffff;
+}
+.faq-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12.5px;
+  color: #dfe3ff;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(10, 12, 28, 0.55);
+  overflow-wrap: anywhere;
+}
+.faq-body a {
+  color: var(--cyan);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(63, 208, 232, 0.45);
+  overflow-wrap: anywhere;
+}
+.faq-body a:hover,
+.faq-body a:focus-visible {
+  color: #9fecfa;
+  border-bottom-color: currentColor;
+}
+.faq-body a:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+  border-radius: 4px;
+}

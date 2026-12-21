@@ -420,6 +420,10 @@
   justify-content: flex-start;
   margin-top: -8px;
 }
+/* FAQ：貼在 Update an entry 下面嘅第二個細入口——扣返 .landing 的 gap，只留 10px，兩粒讀成同一組 */
+.landing-update--faq {
+  margin-top: calc(10px - clamp(20px, 4vh, 36px));
+}
 .entry-update {
   display: inline-flex;
   flex-direction: column;
