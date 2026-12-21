@@ -109,6 +109,19 @@
   inset: 0;
   border-radius: 18px;
   overflow: hidden;
+  /* iOS Safari：.card-inner 係 preserve-3d、兩面各自 rotateY，喺呢個 3D 合成路徑入面
+     overflow:hidden + border-radius 唔會 clip 子層（相、光柱、holo/glare、背面漸層呢啲自成一層嘅
+     內容保持直角四方形，露出圓角之外——即 mobile test IMG_4663~4665 圈住嘅四角）。
+     加一層全不透明 mask：WebKit 用 mask 路徑 clip（跟 border-radius），兩個 stop 都係不透明
+     → 唔會令卡面變淡，只係借 mask 層做圓角裁切；-webkit- 前綴版照顧舊 WebKit。 */
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-clip: border-box;
+  mask-image: linear-gradient(#000, #000);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  mask-clip: border-box;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -996,6 +1009,14 @@
 }
 .card-face--front.is-missing .card-photo { display: none; }
 .card-face--front.is-missing .card-missing { display: flex; }
+
+/* 手機（≤480px）：卡圓角 18px 係固定像素，但卡面內邊距用 cqw（390px 機 → 358px 卡 → 4.79cqw = 17px < 18px 半徑；
+   430px 機 → 18px = 半徑），背面右上「VS-07 · 26」就貼住圓角邊（iPhone 睇落似被裁）。
+   手機闊度右邊多留位、ID 字細少少（改完 .back-top scrollWidth == clientWidth，唔會 overflow）。 */
+@media (max-width: 480px) {
+  .back-top { padding-right: 1.7cqw; }
+  .back-id { font-size: 1.28cqw; letter-spacing: 0.12em; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .card-scene.is-sweeping .card-sheen { animation: none; }
