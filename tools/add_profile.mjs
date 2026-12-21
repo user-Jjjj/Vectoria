@@ -52,6 +52,7 @@ const PHOTO_RATIO_W = 38;
 const PHOTO_RATIO_H = 61.2;
 const PHOTO_RATIO_TOL = 0.02;
 const STATUSES = ['active', 'dormant', 'absent'];
+const RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman'];
 const ACK_STATES = { self: 'self', proxy: 'proxy', none: 'none' };
 const DRY_RUN = process.argv.includes('--dry-run');
 /* --rebuild-index：由 data/profiles/*.json 重建 data/index.json（唔處理 pending） */
@@ -350,6 +351,7 @@ function validatePending(pending, label) {
   const vt = vitnessParts(card);
   if (!vt.zh && !vt.latin) errs.push('card.vitness.name 至少要 zh 或 latin 一個');
   if (!vt.relation) errs.push('冇 card.vitness.relation');
+  else if (RELATIONS.indexOf(vt.relation) === -1) errs.push('card.vitness.relation 要係 ' + RELATIONS.join(' / '));
   if (!card.born || typeof card.born !== 'object') errs.push('冇 card.born');
   else {
     if (!clean(card.born.date)) errs.push('冇 card.born.date');

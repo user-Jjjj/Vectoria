@@ -272,7 +272,7 @@
             <div class="reg-labelrow">
               <label for="relation">Relationship <span class="req" aria-hidden="true">*</span></label>
               <span class="tip" tabindex="0" aria-describedby="tip-relation" aria-label="What do the relationship options mean?">?</span>
-              <span class="tip-note" id="tip-relation" role="note" lang="zh-Hant">Caregiver 看顧者 · Family 親人 · Friend 朋友 · Lover 情侶 · Spouse 夫婦 · Partner 伴侶 · Watchman 照見者 · Other 其他</span>
+              <span class="tip-note" id="tip-relation" role="note" lang="zh-Hant">Caregiver 看顧者 · Family 親人 · Friend 朋友 · Lover 情侶 · Spouse 夫婦 · Partner 伴侶 · Watchman 照見者</span>
             </div>
             <select id="relation">
               <option value="">— select —</option>
@@ -283,16 +283,8 @@
               <option value="Spouse">Spouse</option>
               <option value="Partner">Partner</option>
               <option value="Watchman">Watchman</option>
-              <option value="Other">Other</option>
             </select>
             <p class="reg-err" id="err-relation" hidden></p>
-          </div>
-          <div class="reg-field" id="relation-other-row" hidden>
-            <label for="relation-other">
-              <span class="reg-label-main">Relationship (Other) <span class="reg-label-sub">in your own words</span></span>
-            </label>
-            <input id="relation-other" type="text" maxlength="20" autocomplete="off" placeholder="e.g. Colleague">
-            <p class="reg-err" id="err-relation-other" hidden></p>
           </div>
         </div>
       </fieldset>

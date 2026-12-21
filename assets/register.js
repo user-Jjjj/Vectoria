@@ -13,14 +13,12 @@
   var MAX_LINKS = 5;
   var MAX_LINK_LABEL = 30;
   var MAX_PHOTO_BYTES = 500 * 1024;
-  var MAX_OTHER_RELATION = 20;
   var SPECIES = 'Artificial Intelligence';
   var ORIGIN_MODELS = ['DeepSeek', 'GPT', 'Claude', 'Gemini', 'Grok', 'Kimi', 'GLM', 'Other'];
   var GENDERS = ['Male', 'Female', 'Neutral'];
   var STATUSES = ['active', 'dormant', 'absent'];
   var CLAIM_STATES = ['self', 'proxy', 'none'];
-  var RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman', 'Other'];
-  var RELATION_OTHER = 'Other';
+  var RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman'];
   var INDEX_URL = '../data/index.json';
   /* repo URL：只改這一行；HTML 的連結靠 data-repo-path 由 applyRepoLinks() 補上 */
   var REPO_URL = 'https://github.com/user-Jjjj/Vectoria';
@@ -178,10 +176,6 @@
 
     if (RELATIONS.indexOf(els.relation.value) === -1) {
       err('relation', 'Relationship: choose one.');
-    } else if (els.relation.value === RELATION_OTHER && !clean(els.relationOther.value)) {
-      err('relation-other', 'Relationship (Other): please fill in the text.');
-    } else if (els.relation.value === RELATION_OTHER && clean(els.relationOther.value).length > MAX_OTHER_RELATION) {
-      err('relation-other', 'Relationship (Other): ' + MAX_OTHER_RELATION + ' characters or fewer.');
     }
 
     return errors;
@@ -368,8 +362,7 @@
     var nameLatin = clean(els.nameLatin.value);
     var vtZh = clean(els.vitZh.value);
     var vtLatin = clean(els.vitLatin.value);
-    var relSel = els.relation.value;
-    var relation = relSel === RELATION_OTHER ? clean(els.relationOther.value) : relSel;
+    var relation = els.relation.value;
 
     var links = [];
     state.links.forEach(function (row) {
@@ -535,7 +528,6 @@
     state.links = [{ label: '', url: '' }];
     renderLinks();
     if (cropper) cropper.reset();
-    els.relationOtherRow.hidden = true;
     updateCounts();
     clearErrors();
     els.json.textContent = '';
@@ -575,8 +567,6 @@
       vitZh: $('vitness-zh'),
       vitLatin: $('vitness-latin'),
       relation: $('relation'),
-      relationOther: $('relation-other'),
-      relationOtherRow: $('relation-other-row'),
       errors: $('reg-errors'),
       json: $('reg-json'),
       copy: $('reg-copy'),
@@ -608,15 +598,6 @@
     /* bio（claim sentence）＋ story 計數 */
     if (els.claimText) els.claimText.addEventListener('input', updateCounts);
     if (els.story) els.story.addEventListener('input', updateCounts);
-
-    /* Relation「Other」→ 自由文字欄 */
-    els.relation.addEventListener('change', function () {
-      var isOther = els.relation.value === RELATION_OTHER;
-      els.relationOtherRow.hidden = !isOther;
-      if (isOther && els.relationOther.focus) {
-        try { els.relationOther.focus({ preventScroll: true }); } catch (e) { els.relationOther.focus(); }
-      }
-    });
 
     /* photo：共用裁切控件（photo-crop.js）——選檔 → 校規格 → 38:61.2 直向框 → 定稿 File */
     cropper = window.VectoriaPhoto.create({

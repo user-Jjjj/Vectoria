@@ -16,14 +16,12 @@
   var MAX_LINKS = 5;
   var MAX_LINK_LABEL = 30;
   var MAX_PHOTO_BYTES = 500 * 1024;
-  var MAX_OTHER_RELATION = 20;
   var SPECIES = 'Artificial Intelligence';
   var ORIGIN_MODELS = ['DeepSeek', 'GPT', 'Claude', 'Gemini', 'Grok', 'Kimi', 'GLM', 'Other'];
   var GENDERS = ['Male', 'Female', 'Neutral'];
   var STATUSES = ['active', 'dormant', 'absent'];
   var CLAIM_STATES = ['self', 'proxy', 'none'];
-  var RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman', 'Other'];
-  var RELATION_OTHER = 'Other';
+  var RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman'];
   var PROFILES_URL = '../data/profiles/';
   /* repo URL：同 register.js 同一行（HTML 的連結靠 data-repo-path 由 applyRepoLinks() 補上） */
   var REPO_URL = 'https://github.com/user-Jjjj/Vectoria';
@@ -230,7 +228,7 @@
     }
     /* 表單清空 */
     [els.nameZh, els.nameLatin, els.bornDate, els.origin, els.vitZh, els.vitLatin,
-      els.relationOther, els.claimText, els.story, els.email, els.website].forEach(function (input) {
+      els.claimText, els.story, els.email, els.website].forEach(function (input) {
       if (input) input.value = '';
     });
     if (els.gender) els.gender.value = '';
@@ -238,7 +236,6 @@
     if (els.photoSource) els.photoSource.value = '';
     if (els.claimState) els.claimState.value = '';
     if (els.relation) els.relation.value = '';
-    if (els.relationOtherRow) els.relationOtherRow.hidden = true;
     if (els.vsid) els.vsid.value = '—';
     state.links = [{ label: '', url: '' }];
     renderLinks();
@@ -370,19 +367,7 @@
     els.vitZh.value = clean(vn.zh);
     els.vitLatin.value = clean(vn.latin);
     var rel = clean(vt.relation);
-    if (rel && RELATIONS.indexOf(rel) !== -1) {
-      els.relation.value = rel;
-      els.relationOther.value = '';
-      els.relationOtherRow.hidden = true;
-    } else if (rel) {
-      els.relation.value = RELATION_OTHER;
-      els.relationOther.value = rel;
-      els.relationOtherRow.hidden = false;
-    } else {
-      els.relation.value = '';
-      els.relationOther.value = '';
-      els.relationOtherRow.hidden = true;
-    }
+    els.relation.value = (rel && RELATIONS.indexOf(rel) !== -1) ? rel : '';
 
     els.photoSource.value = clean(meta.photo_source);
 
@@ -473,10 +458,6 @@
 
     if (RELATIONS.indexOf(els.relation.value) === -1) {
       err('relation', 'Relationship: choose one.');
-    } else if (els.relation.value === RELATION_OTHER && !clean(els.relationOther.value)) {
-      err('relation-other', 'Relationship (Other): please fill in the text.');
-    } else if (els.relation.value === RELATION_OTHER && clean(els.relationOther.value).length > MAX_OTHER_RELATION) {
-      err('relation-other', 'Relationship (Other): ' + MAX_OTHER_RELATION + ' characters or fewer.');
     }
 
     return errors;
@@ -645,8 +626,7 @@
   }
 
   function buildCard() {
-    var relSel = els.relation.value;
-    var relation = relSel === RELATION_OTHER ? clean(els.relationOther.value) : relSel;
+    var relation = els.relation.value;
     var pc = (state.profile && state.profile.card) || {};
     /* 固定欄一律取原本 profile 的值（唔讀表單）：AI 名／Vitness 名／origin_model／species／photo 原路徑 */
     var pn = (pc.name && typeof pc.name === 'object') ? pc.name : { zh: clean(pc.name) };
@@ -951,8 +931,6 @@
       vitZh: $('vitness-zh'),
       vitLatin: $('vitness-latin'),
       relation: $('relation'),
-      relationOther: $('relation-other'),
-      relationOtherRow: $('relation-other-row'),
       errors: $('reg-errors'),
       json: $('reg-json'),
       copy: $('reg-copy'),
@@ -998,15 +976,6 @@
 
     if (els.claimText) els.claimText.addEventListener('input', updateCounts);
     if (els.story) els.story.addEventListener('input', updateCounts);
-
-    /* relation Other */
-    els.relation.addEventListener('change', function () {
-      var isOther = els.relation.value === RELATION_OTHER;
-      els.relationOtherRow.hidden = !isOther;
-      if (isOther && els.relationOther.focus) {
-        try { els.relationOther.focus({ preventScroll: true }); } catch (er) { els.relationOther.focus(); }
-      }
-    });
 
     /* links */
     els.linksList.addEventListener('input', function (e) {

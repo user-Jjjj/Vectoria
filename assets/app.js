@@ -101,7 +101,7 @@
 
   /* 固定完整清單，對齊 register/index.html 的 #origin / #relation */
   var FULL_ORIGINS = ['DeepSeek', 'GPT', 'Claude', 'Gemini', 'Grok', 'Kimi', 'GLM', 'Other'];
-  var FULL_RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman', 'Other'];
+  var FULL_RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman'];
 
   function populateFacets(list) {
     var origins = new Map();

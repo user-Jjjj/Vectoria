@@ -42,14 +42,13 @@ const PHOTO_MIN_H = 644;
 const PHOTO_RATIO_W = 38;
 const PHOTO_RATIO_H = 61.2;
 const PHOTO_RATIO_TOL = 0.02;
-const MAX_OTHER_RELATION = 20;
 const PHOTO_EXTS = ['.png', '.jpg', '.jpeg'];
 const SPECIES = 'Artificial Intelligence';
 const ORIGIN_MODELS = ['DeepSeek', 'GPT', 'Claude', 'Gemini', 'Grok', 'Kimi', 'GLM', 'Other'];
 const GENDERS = ['Male', 'Female', 'Neutral'];
 const STATUSES = ['active', 'dormant', 'absent'];
 const CLAIM_STATES = ['self', 'proxy', 'none'];
-const RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman', 'Other'];
+const RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman'];
 
 function clean(v) { return v == null ? '' : String(v).trim(); }
 function readJson(file) { return JSON.parse(readFileSync(file, 'utf8')); }
@@ -195,8 +194,8 @@ function validateUpdate(patch, profile, profileAbs) {
     if (!vt.zh && !vt.latin) errs.push('card.vitness.name：zh／latin 至少填一個');
     else if (vt.zh.length + vt.latin.length > MAX_NAME_TOTAL) errs.push('card.vitness.name：zh＋latin 合計 ≤ ' + MAX_NAME_TOTAL + ' 字');
     if (!vt.relation) errs.push('card.vitness.relation：必填');
-    else if (RELATIONS.indexOf(vt.relation) === -1 && vt.relation.length > MAX_OTHER_RELATION) {
-      errs.push('card.vitness.relation：要係 8 項之一，或 Other 自填 ≤ ' + MAX_OTHER_RELATION + ' 字');
+    else if (RELATIONS.indexOf(vt.relation) === -1) {
+      errs.push('card.vitness.relation：要係 ' + RELATIONS.join(' / '));
     }
     if (card.gender !== undefined && GENDERS.indexOf(clean(card.gender)) === -1) errs.push('card.gender：要係 ' + GENDERS.join(' / '));
     if (card.species !== undefined && clean(card.species) !== SPECIES) errs.push('card.species：固定 "' + SPECIES + '"（唔改得）');
