@@ -65,6 +65,22 @@
   letter-spacing: 0.2px;
   color: #c9ccff;
 }
+/* 邀請制提示（第一波）：頁頂一句，英上中下 */
+.reg-intro p.reg-invite {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid rgba(91, 91, 240, 0.38);
+  border-left: 3px solid #b7a5ff;
+  border-radius: 8px;
+  background: rgba(123, 69, 232, 0.1);
+  color: #c9ccff;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.reg-intro p.reg-invite span {
+  font-size: 13px;
+  color: rgba(143, 149, 196, 0.9);
+}
 .reg-intro p.reg-lead-zh {
   margin: -2px 0 0;
   font-size: 13.5px;
