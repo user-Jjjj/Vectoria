@@ -35,28 +35,57 @@ html, body {
   border-bottom: 1px solid var(--line);
   background: linear-gradient(90deg, #0e1230 0%, #191745 55%, #2a1a5e 100%);
 }
+/* 品牌（v5）：V mark（assets/id-v-logo.png）＋ VECTORIA／VECTOR SEA 兩行字，同證卡 .vf-brand 排法一致 */
 .brand {
   display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
-.brand-v {
-  font-weight: 800;
-  font-size: 22px;
-  color: var(--cyan);
-  letter-spacing: -1px;
+.brand-vmark {
+  display: block;
+  height: 30px;
+  width: auto;
+  flex: none;
+  filter: drop-shadow(0 0 6px rgba(123, 69, 232, 0.55));
+  pointer-events: none;
 }
 .brand-word {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   font-weight: 700;
   font-size: 16px;
-  letter-spacing: 4px;
+  line-height: 1;
+  letter-spacing: 0.34em;
   color: #c9ccff;
+  white-space: nowrap;
+}
+.brand-word small {
+  font-size: 8.5px;
+  font-weight: 400;
+  letter-spacing: 0.34em;
+  color: var(--muted);
 }
 .brand-sub {
-  margin-left: 14px;
-  font-size: 13px;
+  flex: none;
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.2;
   color: var(--muted);
   letter-spacing: 1px;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .site-header { padding: 14px 16px; }
+  .brand { gap: 8px; }
+  .brand-vmark { height: 26px; }
+  .brand-word { font-size: 14px; letter-spacing: 0.28em; }
+  .brand-word small { font-size: 7.5px; letter-spacing: 0.28em; }
+  .brand-sub { margin-left: 2px; padding-left: 10px; font-size: 11px; }
 }
 
 /* 品牌字當作回首頁的連結（vbook／一頁／登記 的頁頭） */
@@ -67,8 +96,12 @@ a.brand {
 }
 a.brand:hover .brand-word,
 a.brand:focus-visible .brand-word { color: #ffffff; }
-a.brand:hover .brand-v,
-a.brand:focus-visible .brand-v { color: #7fe6f5; }
+a.brand:hover .brand-word small,
+a.brand:focus-visible .brand-word small { color: #e8eaff; }
+a.brand:hover .brand-vmark,
+a.brand:focus-visible .brand-vmark {
+  filter: drop-shadow(0 0 7px rgba(127, 230, 245, 0.85));
+}
 a.brand:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 4px;
