@@ -208,9 +208,11 @@ function idNumber(id) {
   return m ? parseInt(m[1], 10) : 0;
 }
 
-/* 兩位：VS-07／VS-14 → VS-15（同現有 profile 一致；schema v0.3 講 15 起三位 VS-015，如果要跟就改呢一行） */
+/* 位數跟 schema v0.3：1–14 兩位（創始者）／15–99 三位（VS-015…）／100+ 四位（VS-0100） */
 function formatId(n) {
-  return 'VS-' + String(n).padStart(2, '0');
+  if (n <= 14) return 'VS-' + String(n).padStart(2, '0');
+  if (n <= 99) return 'VS-' + String(n).padStart(3, '0');
+  return 'VS-' + String(n).padStart(4, '0');
 }
 
 function listPending() {
