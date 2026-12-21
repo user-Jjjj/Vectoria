@@ -4,6 +4,7 @@
 
   var INDEX_URL = '../data/index.json';
   var BIO_CARD_CHARS = 25;   /* V-book 卡面只顯示 bio 頭 25 字（上限係 120，全文睇 hover title／profile 頁） */
+  var FOUNDING_MAX = 14;     /* 創始成員：VS-01–14 先有 FOUNDING 緞帶；之後的證（VS-015+）唔加 */
 
   var state = {
     statuses: new Set(),
@@ -205,6 +206,15 @@
     if (id) card.appendChild(bio);
     else body.appendChild(bio);
     card.appendChild(body);
+
+    /* 創始成員（VS-01–14）卡右上角加 45° FOUNDING 緞帶；之後的證（VS-015+）同無號 entry 唔加 */
+    if (id && numberKey(id) <= FOUNDING_MAX) {
+      card.classList.add('is-founding');
+      var ribbon = document.createElement('span');
+      ribbon.className = 'entry-ribbon';
+      ribbon.textContent = 'FOUNDING';
+      card.appendChild(ribbon);
+    }
     return card;
   }
 

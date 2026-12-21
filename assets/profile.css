@@ -360,6 +360,29 @@
   letter-spacing: 0.34em;
   color: var(--vf-muted);
 }
+/* FOUNDING chip（創始成員 VS-01–14；由 profile.js applyFounding() 動態加，新證 VS-015+ 冇）：
+   貼正面右上角、beacon 光點之下（top 8.8cqw 唔撞 topbar 的 VECTORIA 字，亦唔遮 VITNESS 蓋章）。 */
+.vf-ribbon {
+  position: absolute;
+  top: 8.8cqw;
+  right: 5cqw;
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+  padding: 0.9cqw 1.7cqw 0.85cqw;
+  border-radius: 0.9cqw;
+  background: linear-gradient(135deg, #f7d992 0%, #f0c26a 48%, #d8a44c 100%);
+  color: #1a1408;
+  font-family: var(--vf-mono);
+  font-size: 1.35cqw;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 0 2.2cqw rgba(240, 194, 106, 0.45), 0 0.25cqw 0.9cqw rgba(4, 10, 40, 0.35), inset 0 0 0 0.08cqw rgba(255, 240, 200, 0.5);
+  pointer-events: none;
+}
+.vf-ribbon[hidden] { display: none; }
 /* 名字（始 / ARCHE）：字級由 CSS 變數控制；fitFrontName() 按長度調細、唔換行唔爆版 */
 .vf-name { display: flex; align-items: baseline; gap: 2.4cqw; min-width: 0; white-space: nowrap; }
 .vf-name__zh {

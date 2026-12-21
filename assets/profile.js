@@ -698,6 +698,37 @@
     } catch (e) { /* ignore */ }
   }
 
+  /* 創始成員：VS-01–14（兩位號）先有 FOUNDING 緞帶；之後的證（VS-015+）唔加 */
+  var FOUNDING_MAX = 14;
+
+  function idNumber(id) {
+    var m = String(id || '').match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+  }
+
+  /* 正面證卡右上角 FOUNDING chip：只在 vectoria_id ≤ 14 時存在（動態砌，所以新證 VS-015+ 自然冇，
+     亦唔使喺 template／靜態 HTML 加嘢） */
+  function applyFounding(id) {
+    var face = $('card-front');
+    var el = $('front-ribbon');
+    var on = !!id && idNumber(id) <= FOUNDING_MAX;
+    if (!on) {
+      if (el) el.hidden = true;
+      return;
+    }
+    if (!el && face) {
+      el = document.createElement('span');
+      el.id = 'front-ribbon';
+      el.className = 'vf-ribbon';
+      el.textContent = '✦ FOUNDING';
+      /* 插喺 .card-fx 之前：令 holo／glare／掃光等炫面層依然喺緞帶上面掃過 */
+      var fx = face.querySelector('.card-fx');
+      if (fx) face.insertBefore(el, fx);
+      else face.appendChild(el);
+    }
+    if (el) el.hidden = false;
+  }
+
   /* 正面證卡：全部由 profile JSON 填（name／species／gender／born／vitness／vectoria_id(year)） */
   function applyFront(data, card, names, born) {
     var id = clean(data && data.vectoria_id);
@@ -730,6 +761,8 @@
     setText('front-id', id ? id + (year == null || year === '' ? '' : '(' + year + ')') : '—');
     applySealText(vt.name);
     setText('front-seal-id', id || 'VS');
+
+    applyFounding(id);
 
     bindFrontPhoto(id, card.photo);
   }

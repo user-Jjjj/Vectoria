@@ -354,6 +354,7 @@ fieldset.field { min-width: 0; }
 .entry {
   display: flex;
   flex-direction: column;
+  position: relative;   /* 定位基準：.entry-ribbon 貼卡片右上角 */
   background: linear-gradient(180deg, rgba(47, 69, 216, 0.14), rgba(123, 69, 232, 0.1));
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -362,6 +363,31 @@ fieldset.field { min-width: 0; }
   overflow: hidden;
   height: 100%;
   transition: border-color 0.15s ease, background 0.15s ease;
+}
+/* FOUNDING 緞帶（創始成員 VS-01–14；由 app.js renderEntry() 加）：右上角 45° 細金斜帶。
+   幾何：--rb-a = 帶中心線切上邊／右邊各幾長；盒寬 100、厚 --rb-h，置中到 (a/2, a/2)：
+   top = (a-h)/2、right = a/2 - 50 → 旋 45° 後兩端都出咗卡外（.entry overflow:hidden 裁走）。
+   字寬 49px（8px + 0.06em）≤ 可視帶長 55px（a=47）→ 兩頭各留 ~3px，唔會被裁。 */
+.entry-ribbon {
+  --rb-a: 47px;
+  --rb-h: 11.5px;
+  position: absolute;
+  top: calc((var(--rb-a) - var(--rb-h)) / 2);
+  right: calc(var(--rb-a) / 2 - 50px);
+  width: 100px;
+  height: var(--rb-h);
+  line-height: var(--rb-h);
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #f7d992 0%, #f0c26a 48%, #d8a44c 100%);
+  color: #1a1408;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-indent: 0.06em;   /* 抵銷 letter-spacing 尾字多出的空，字置中 */
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 0.5px rgba(255, 240, 200, 0.45);
+  pointer-events: none;
 }
 /* 頭像：正方形裁切、置中（106px = 舊 88px × 1.2） */
 .entry-photo {
@@ -543,6 +569,14 @@ a.entry:focus-visible {
   .entry-bio { font-size: 10.5px; }
   .entry-bio--ack { padding: 0 8px; }
   .entry-status { font-size: 10.5px; padding: 2px 6px; }
+  /* 窄屏卡細（約 172px 闊）：緞帶收細少少（7.5px 字、a=43）但仍要睇得清 */
+  .entry-ribbon {
+    --rb-a: 43px;
+    --rb-h: 11px;
+    font-size: 7.5px;
+    letter-spacing: 0.04em;
+    text-indent: 0.04em;
+  }
 }
 
 /* site-foot：共用頁底小字（profile／vbook／register／edit）；landing 用自己嘅 .landing-foot */
