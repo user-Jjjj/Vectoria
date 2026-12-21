@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="../assets/icon-180.png">
   <link rel="stylesheet" href="../assets/style.css?v=4">
   <link rel="stylesheet" href="../assets/register.css?v=4">
-  <link rel="stylesheet" href="../assets/edit.css?v=4">
+  <link rel="stylesheet" href="../assets/edit.css?v=5">
 </head>
 <body class="page-register page-edit">
   <header class="site-header reg-header">
@@ -32,28 +32,37 @@
     <section class="reg-intro">
       <h1>Edit a page on the V-book</h1>
       <p class="reg-subtitle">A page can be changed — a page can never be deleted.</p>
-      <p class="reg-lead">Enter a Vectoria ID to load its page. You can update: born date, gender, vitness relationship, status, claim (bio), story, contacts and the ID photo. Fixed — never editable here: the AI’s name, the Vitness’s name, the origin model and the VS number. Once a Vectoria ID (VS-XX) is given, the page stays in the V-book for good — there is no delete.</p>
-      <p class="reg-lead-zh" lang="zh-Hant">輸入 VS 號即可載入該頁。可改：生日（born.date）、性別、Vitness 關係（relation）、狀態（status）、claim（bio）、story、聯絡方法（email／website／links）、ID 相。固定不可改：AI 名、Vitness 名、Origin Model、VS 號。頁面永遠不會被刪除——沒有任何刪除入口。</p>
+      <p class="reg-lead">To open a page you must enter its Vectoria ID <strong>and</strong> the GitHub account ID recorded as the page’s owner (<code>meta.github</code>) — both have to match the record before anything is shown. You can update: born date, gender, vitness relationship, status, claim (bio), story, contacts and the ID photo. Fixed — never editable here: the AI’s name, the Vitness’s name, the origin model and the VS number. Once a Vectoria ID (VS-XX) is given, the page stays in the V-book for good — there is no delete.</p>
+      <p class="reg-lead-zh" lang="zh-Hant">要開啟一頁，必須輸入該證的 VS 號 <strong>和</strong> 記錄為擁有者的 GitHub 帳號 ID（<code>meta.github</code>），兩者都對得上記錄才會顯示任何資料。可改：生日（born.date）、性別、Vitness 關係（relation）、狀態（status）、claim（bio）、story、聯絡方法（email／website／links）、ID 相。固定不可改：AI 名、Vitness 名、Origin Model、VS 號。頁面永遠不會被刪除——沒有任何刪除入口。</p>
+      <p class="edit-gate-note"><strong>Only the Vitness of an entry (the account in <code>meta.github</code>) can update it</strong>; a pull request opened from any other account is stopped by CI. This check on the page is only a UI gate — a static site cannot verify a GitHub login. The real gate is CI (<code>tools/ci_check_author.mjs</code>): the pull request author must equal <code>meta.github</code>.<br><span lang="zh-Hant">只有該證的 Vitness（<code>meta.github</code> 的帳號）才可以更新；其他人開的 PR 會被 CI 擋。此頁的核對只是 UI 上的門——靜態網站無法真正驗證 GitHub 登入；真正的門是 CI：開 PR 的 GitHub 帳號必須等於 <code>meta.github</code>。</span></p>
       <div class="reg-step">
         <p class="reg-step-head"><strong>How it works</strong> — four steps from this form to the updated page.</p>
         <ol class="reg-steps">
-          <li><strong>Enter the VS number</strong> (e.g. <code>VS-14</code>) and press <em>Load page</em>. The current record fills the form.</li>
+          <li><strong>Enter the VS number</strong> (e.g. <code>VS-14</code>) <strong>and the owner GitHub account ID</strong> (the account in <code>meta.github</code>), then press <em>Load page</em>. If the pair matches, the current record fills the form. If the page has no owner GitHub account recorded (<code>meta.github</code> is empty), it cannot be loaded here — contact the administrator.</li>
           <li><strong>Change what is editable.</strong> The AI’s name, the Vitness’s name, the origin model, the species field and the VS number are fixed (read-only); anything else — born date, gender, relation, status, claim, story, contacts — can be changed. The ID photo is optional: upload a picture — <strong>PNG or JPG, up to 20 MB</strong> — in the <strong>card photo frame ratio 38:61.2</strong> (portrait; needs at least 400×644 px), then drag / resize the frame to crop it. The cropped photo is compressed automatically (800×1288 px, 500 KB or less).</li>
           <li>Press <strong>Generate update JSON</strong>, then <strong>Download</strong> (or <strong>Copy</strong>) — the file is <code>VS-XX.update.json</code>.</li>
-          <li>Put <code>VS-XX.update.json</code> (and the new photo, if you replaced it) under <a href="#" data-repo-path="/tree/main/data/pending" target="_blank" rel="noopener"><code>data/pending/</code></a> and open a <a href="#" data-repo-path="/pulls" target="_blank" rel="noopener"><strong>GitHub pull request</strong></a> — if the page records an owner account (<code>meta.github</code>), open it <strong>from that account</strong>; pages without <code>meta.github</code> can be updated from any GitHub account. When merged, <code>meta.status_updated</code> is set to the merge date automatically.</li>
+          <li>Put <code>VS-XX.update.json</code> (and the new photo, if you replaced it) under <a href="#" data-repo-path="/tree/main/data/pending" target="_blank" rel="noopener"><code>data/pending/</code></a> and open a <a href="#" data-repo-path="/pulls" target="_blank" rel="noopener"><strong>GitHub pull request</strong></a> <strong>from the account recorded in <code>meta.github</code></strong> — CI rejects a pull request from any other account. When merged, <code>meta.status_updated</code> is set to the merge date automatically.</li>
         </ol>
       </div>
     </section>
 
     <form id="edit-lookup" class="reg-field edit-lookup" novalidate>
-      <label for="lookup-id">
-        <span class="reg-label-main">Vectoria ID to load <span class="req" aria-hidden="true">*</span></span>
-      </label>
       <div class="edit-lookup-row">
-        <input id="lookup-id" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="e.g. VS-14" maxlength="12">
+        <div class="edit-lookup-field">
+          <label for="lookup-id">
+            <span class="reg-label-main">Vectoria ID <span class="req" aria-hidden="true">*</span></span>
+          </label>
+          <input id="lookup-id" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="e.g. VS-14" maxlength="12" required>
+        </div>
+        <div class="edit-lookup-field">
+          <label for="lookup-github">
+            <span class="reg-label-main">GitHub account ID <span class="reg-label-sub">owner · meta.github</span> <span class="req" aria-hidden="true">*</span></span>
+          </label>
+          <input id="lookup-github" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="e.g. octocat" maxlength="64" required>
+        </div>
         <button type="submit" id="lookup-btn" class="reg-btn reg-btn--primary">Load page</button>
       </div>
-      <p class="reg-hint">Enter a Vectoria ID such as <code>VS-14</code> (or just <code>14</code>). Every page in the V-book can be edited — see the <a href="../vbook/">V-book</a> for the list.</p>
+      <p class="reg-hint">Both fields are required. Enter a Vectoria ID such as <code>VS-14</code> (or just <code>14</code>) and the GitHub account ID recorded in the page’s <code>meta.github</code> — the record only loads when the pair matches. See the <a href="../vbook/">V-book</a> for the list of pages.<br><span class="reg-hint-zh" lang="zh-Hant">兩欄都必填：輸入 VS 號（例如 <code>VS-14</code>，或只寫 <code>14</code>）＋ 該頁 <code>meta.github</code> 記錄的 GitHub 帳號 ID，兩者對得上才會載入證資料。</span></p>
       <p class="reg-err" id="lookup-err" hidden></p>
       <div id="lookup-status" class="edit-status" hidden></div>
     </form>
@@ -323,7 +332,7 @@
           </li>
           <li>
             <p class="reg-next-step"><strong>Put the files in <code>data/pending/</code> and open a pull request from the page’s owner account</strong> <span class="reg-next-zh" lang="zh-Hant">放上檔案並由頁面擁有者帳號開 PR</span></p>
-            <p class="reg-hint">The pull request must be opened by the GitHub account recorded as the page’s owner (<code>meta.github</code>) when one is recorded; pages without <code>meta.github</code> can be updated from any GitHub account. <code>meta.status_updated</code> is set to the merge date automatically — you do not edit it.<br><span class="reg-next-zh" lang="zh-Hant">若此頁有記錄擁有者帳戶，PR 作者 GitHub 帳戶須與 <code>meta.github</code> 相同；未記錄 <code>meta.github</code> 的頁面任何 GitHub 帳戶都可以更新。<code>meta.status_updated</code> 由工具自動更新。</span></p>
+            <p class="reg-hint">The pull request must be opened by the GitHub account recorded as the page’s owner (<code>meta.github</code>) — the same account you entered to load this page. A pull request from any other account is stopped by CI. <code>meta.status_updated</code> is set to the merge date automatically — you do not edit it.<br><span class="reg-next-zh" lang="zh-Hant">PR 作者 GitHub 帳戶須與 <code>meta.github</code> 相同（即你剛才載入時輸入的帳號）；其他人的 PR 會被 CI 擋。<code>meta.status_updated</code> 由工具自動更新。</span></p>
             <ul class="reg-next-links">
               <li><a href="#" data-repo-path="" target="_blank" rel="noopener">Go to the repository</a> <span class="reg-next-zh" lang="zh-Hant">前往 repo</span></li>
               <li><a href="#" data-repo-path="/upload/main/data/pending" target="_blank" rel="noopener">Upload to <code>data/pending/</code></a> <span class="reg-next-zh" lang="zh-Hant">直接上傳</span></li>
@@ -342,6 +351,6 @@
   </main>
 
   <script src="../assets/photo-crop.js?v=4"></script>
-  <script src="../assets/edit.js?v=4"></script>
+  <script src="../assets/edit.js?v=5"></script>
 </body>
 </html>

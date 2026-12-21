@@ -1,4 +1,8 @@
-/* Vectoria demo · 編輯頁（/edit/）：輸入 VS 號 → 讀 ../data/profiles/<ID>.json → 表單（同 register 同一套元件）
+/* Vectoria demo · 編輯頁（/edit/）：輸入 VS 號 ＋ 擁有者 GitHub 帳號 ID（meta.github）→ 兩者對得上才讀
+   ../data/profiles/<ID>.json → 表單（同 register 同一套元件）。
+   注意：呢度只係 UI 上的門（static site 冇法驗 GitHub 登入）；真正改檔權限係 CI
+   （tools/ci_check_author.mjs：PR 作者 GitHub 帳 == meta.github）。
+   meta.github 空 → 一律唔載入（請聯絡管理員）；唔對 → 唔顯示任何 profile 資料。
    可改全部欄位；VS 號不可改；冇刪除入口。輸出 update JSON（update_of／year／changed／card／page／meta）→
    下載 → data/pending/<ID>.update.json → PR（PR 作者 GitHub 帳 = meta.github）。純前端，無後端。 */
 (function () {
@@ -113,10 +117,38 @@
     return t;
   }
 
-  function showLookupError(msg) {
+  function showLookupError(msg, field) {
     els.lookupErr.textContent = msg || '';
     els.lookupErr.hidden = !msg;
-    els.lookupId.classList.toggle('is-invalid', !!msg);
+    /* field：'id'｜'gh'｜'both'（預設 'id'）；有錯時只紅對應欄 */
+    var f = field || 'id';
+    els.lookupId.classList.toggle('is-invalid', !!msg && (f === 'id' || f === 'both'));
+    if (els.lookupGithub) {
+      els.lookupGithub.classList.toggle('is-invalid', !!msg && (f === 'gh' || f === 'both'));
+    }
+  }
+
+  /* GitHub 帳號 normalization：trim、去掉開頭 @、case-insensitive（同 ci_check_author.mjs 的 same() 一樣 trim + lower） */
+  function normalizeGh(raw) {
+    return clean(raw).replace(/^@+/, '').trim().toLowerCase();
+  }
+
+  /* meta.github → 帳號清單。正常係一個 string；如果係 array 或逗號／空白分隔多個名就當多個帳號，任何一個對上都算對。
+     空（''／null／array 空）→ []，由 caller 一律當「未記錄擁有者」擋。 */
+  function ownerHandles(raw) {
+    var parts = [];
+    if (Array.isArray(raw)) {
+      raw.forEach(function (v) { parts = parts.concat(ownerHandles(v)); });
+    } else {
+      var s = clean(raw);
+      if (s) {
+        s.split(/[\s,;]+/).forEach(function (p) {
+          var n = normalizeGh(p);
+          if (n) parts.push(n);
+        });
+      }
+    }
+    return parts;
   }
 
   function onLookup(e) {
@@ -124,38 +156,108 @@
     if (lookupBusy) return;
     var id = normalizeId(els.lookupId.value);
     els.lookupId.value = id;
+    var ghRaw = clean(els.lookupGithub.value).replace(/^@+/, '');
+    els.lookupGithub.value = ghRaw;
+    var gh = normalizeGh(ghRaw);
     showLookupError('');
-    if (!id) { showLookupError('Enter a Vectoria ID, e.g. VS-14. ／ 請輸入 Vectoria ID，例如 VS-14。'); return; }
+    if (!id) { showLookupError('Enter a Vectoria ID, e.g. VS-14. ／ 請輸入 Vectoria ID，例如 VS-14。', 'id'); return; }
     if (!/^VS-[0-9A-Z-]+$/.test(id)) {
-      showLookupError('That doesn’t look like a Vectoria ID — it looks like VS-14. ／ 這不像 Vectoria ID，格式應類似 VS-14。');
+      showLookupError('That doesn’t look like a Vectoria ID — it looks like VS-14. ／ 這不像 Vectoria ID，格式應類似 VS-14。', 'id');
       return;
     }
-    loadProfile(id);
+    if (!gh) {
+      showLookupError('Enter the GitHub account ID recorded as this entry’s owner (meta.github). ／ 請輸入此證擁有者（meta.github）的 GitHub 帳號 ID。', 'gh');
+      return;
+    }
+    loadProfile(id, gh);
   }
 
-  function loadProfile(id) {
-    lookupBusy = true;
-    els.lookupBtn.disabled = true;
-    els.lookupBtn.textContent = 'Loading…';
+  function setLookupBusy(busy) {
+    lookupBusy = busy;
+    els.lookupBtn.disabled = busy;
+    els.lookupBtn.textContent = busy ? 'Loading…' : 'Load page';
+  }
+
+  function loadProfile(id, gh) {
+    setLookupBusy(true);
     fetch(PROFILES_URL + id + '.json', { cache: 'no-store' })
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       })
       .then(function (data) {
-        lookupBusy = false;
-        els.lookupBtn.disabled = false;
-        els.lookupBtn.textContent = 'Load page';
+        setLookupBusy(false);
+        var meta = (data && data.meta) || {};
+        var owners = ownerHandles(meta.github);
+        if (!owners.length) {
+          /* meta.github 空（例如 VS-01／VS-02）→ 一律唔載入 */
+          clearLoaded();
+          showLookupError('No owner GitHub account is recorded for ' + id + ' — contact the administrator. ／ ' +
+            '未記錄擁有者 GitHub 帳號，請聯絡管理員。', 'gh');
+          return;
+        }
+        if (owners.indexOf(gh) === -1) {
+          /* 對唔上 → 唔顯示任何 profile 資料（連之前載入咗嘅都清走） */
+          clearLoaded();
+          showLookupError('No such combination — the GitHub account does not match this entry’s owner. ／ ' +
+            '找不到這個組合／帳號不符。', 'gh');
+          return;
+        }
         onLoaded(data);
       })
       .catch(function (err) {
-        lookupBusy = false;
-        els.lookupBtn.disabled = false;
-        els.lookupBtn.textContent = 'Load page';
+        setLookupBusy(false);
+        clearLoaded();
         showLookupError('Could not load ' + id + ' — cannot find data/profiles/' + id + '.json in the V-book. (' +
           (err && err.message ? err.message : err) + ') ／ 無法載入 ' + id + '：在 V-book 找不到 data/profiles/' + id +
-          '.json（' + (err && err.message ? err.message : err) + '）。請檢查 VS 號是否正確。');
+          '.json（' + (err && err.message ? err.message : err) + '）。請檢查 VS 號是否正確。', 'id');
       });
+  }
+
+  /* 清走任何已載入的 profile 資料（表單、相、輸出、狀態盒）→ 回到未載入狀態 */
+  function clearLoaded() {
+    state.id = '';
+    state.profile = null;
+    state.photo = null;
+    state.generated = false;
+    state.downloadName = '';
+    clearErrors();
+    hideOutput();
+    if (els.lookupStatus) {
+      els.lookupStatus.textContent = '';
+      els.lookupStatus.hidden = true;
+    }
+    /* 表單清空 */
+    [els.nameZh, els.nameLatin, els.bornDate, els.origin, els.vitZh, els.vitLatin,
+      els.relationOther, els.claimText, els.story, els.email, els.website].forEach(function (input) {
+      if (input) input.value = '';
+    });
+    if (els.gender) els.gender.value = '';
+    if (els.status) els.status.value = '';
+    if (els.photoSource) els.photoSource.value = '';
+    if (els.claimState) els.claimState.value = '';
+    if (els.relation) els.relation.value = '';
+    if (els.relationOtherRow) els.relationOtherRow.hidden = true;
+    if (els.vsid) els.vsid.value = '—';
+    state.links = [{ label: '', url: '' }];
+    renderLinks();
+    /* 相片：清 input ＋ 重設 cropper 的 initial（唔再顯示上一張證的相） */
+    if (els.photo) els.photo.value = '';
+    if (cropper) {
+      cropper.setInitial('', 'No page loaded');
+      cropper.reset();
+    }
+    if (els.photoImg) { els.photoImg.removeAttribute('src'); els.photoImg.hidden = true; }
+    if (els.photoName) els.photoName.textContent = 'No page loaded';
+    /* 鎖住整個表單 */
+    if (els.fsAi) els.fsAi.disabled = true;
+    if (els.fsVit) els.fsVit.disabled = true;
+    if (els.generate) els.generate.disabled = true;
+    if (els.resetBtn) els.resetBtn.disabled = true;
+    updateCounts();
+    var box = $('edit-changes');
+    if (box) { box.hidden = true; box.textContent = ''; }
+    setNote(DEFAULT_NOTE, '');
   }
 
   function onLoaded(profile) {
@@ -195,9 +297,9 @@
       p2.appendChild(document.createTextNode(' — the pull request must be opened from this account.'));
     } else {
       p2.textContent = '';
-      p2.appendChild(document.createTextNode('No owner GitHub account is recorded for this page: any GitHub account can open a PR for it. '));
-      p2.appendChild(el('span', 'reg-hint-zh', '此頁未記錄擁有者 GitHub 帳戶：任何 GitHub 帳戶都可以為它開 PR。'));
-      p2.appendChild(document.createTextNode('（未記錄 meta.github）'));
+      p2.appendChild(document.createTextNode('No owner GitHub account is recorded for this page — contact the administrator. '));
+      p2.appendChild(el('span', 'reg-hint-zh', '此頁未記錄擁有者 GitHub 帳號，請聯絡管理員。'));
+      p2.appendChild(document.createTextNode('（meta.github 空）'));
     }
     box.appendChild(p2);
     var p3 = el('p', 'edit-locked', 'The VS number cannot be changed, and this page can never be deleted.');
@@ -817,6 +919,7 @@
     els = {
       lookupForm: $('edit-lookup'),
       lookupId: $('lookup-id'),
+      lookupGithub: $('lookup-github'),
       lookupBtn: $('lookup-btn'),
       lookupErr: $('lookup-err'),
       lookupStatus: $('lookup-status'),
@@ -936,13 +1039,10 @@
     els.resetBtn.addEventListener('click', onRevert);
     if (els.download) els.download.addEventListener('click', onDownload);
 
-    /* ?id=VS-14 → 自動載入 */
+    /* ?id=VS-14 → 只預填 VS 號，唔自動載入（仍然要輸入 GitHub 帳號 ID 才 Load） */
     var q = '';
     try { q = new URLSearchParams(window.location.search).get('id') || ''; } catch (er) { /* ignore */ }
-    if (q) {
-      els.lookupId.value = q;
-      onLookup();
-    }
+    if (q) els.lookupId.value = normalizeId(q);
   }
 
   if (document.readyState === 'loading') {

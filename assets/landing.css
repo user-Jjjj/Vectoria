@@ -362,8 +362,70 @@
   color: rgba(143, 149, 196, 0.55);
 }
 
+/* Update an entry：較細的次要入口（同 .entry-btn 同一套色，唔搶兩個主入口） */
+.landing-update {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: -8px;
+}
+.entry-update {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 15px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(47, 69, 216, 0.1), rgba(123, 69, 232, 0.07));
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.entry-update:hover,
+.entry-update:focus-visible {
+  border-color: var(--indigo);
+  background: linear-gradient(135deg, rgba(47, 69, 216, 0.22), rgba(123, 69, 232, 0.16));
+  transform: translateY(-1px);
+}
+.entry-update:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+.entry-update-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  line-height: 1.35;
+  color: var(--text);
+}
+.entry-update-zh {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cyan);
+}
+.entry-update-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.entry-update-sub .sub-en {
+  font-size: 11.5px;
+  color: #c9ccff;
+}
+.entry-update-sub .sub-zh {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .entry-btn { transition: none; }
   .entry-btn:hover,
   .entry-btn:focus-visible { transform: none; }
+  .entry-update { transition: none; }
+  .entry-update:hover,
+  .entry-update:focus-visible { transform: none; }
 }

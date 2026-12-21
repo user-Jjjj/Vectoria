@@ -12,8 +12,40 @@
 .edit-lookup-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+.edit-lookup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.edit-lookup-field label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  color: #a3a9d6;
+}
+.edit-gate-note {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 210, 143, 0.34);
+  border-left: 3px solid #ffd28f;
+  border-radius: 8px;
+  background: rgba(255, 210, 143, 0.07);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #ffe3bd;
+}
+.edit-gate-note code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(10, 12, 28, 0.55);
+  overflow-wrap: anywhere;
 }
 .edit-lookup input[type="text"] {
   width: 190px;

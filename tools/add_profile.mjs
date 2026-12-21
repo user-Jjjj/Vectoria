@@ -518,7 +518,6 @@ function fillTemplate(tpl, profile, opts) {
   field('og:image', /(<meta property="og:image" content=")[^"]*(")/, (m, a, b) => a + escapeHtml(SITE_URL + 'assets/icon.png') + b);
   field('card-photo src', /(<img class="card-photo" id="card-photo"\s+src=")[^"]*(")/, (m, a, b) => a + escapeHtml(cardPhotoSrc) + b);
   field('card-photo alt', /(<img class="card-photo"[\s\S]*?\salt=")[^"]*(")/, (m, a, b) => a + escapeHtml(alt) + b);
-  field('edit-link href', /(href="\.\.\/\.\.\/edit\/\?id=)[^"]*(")/, (m, a, b) => a + escapeHtml(id) + b);
   /* 正面 v4 卡面（data-driven） */
   field('front-name-zh', /(id="front-name-zh">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(displayZh) + b);
   field('front-name-latin', /(id="front-name-latin">)[^<]*(<\/span>)/, (m, a, b) => a + escapeHtml(names.zh && names.latin ? names.latin : '') + b);
