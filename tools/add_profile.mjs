@@ -365,8 +365,11 @@ function validatePending(pending, label) {
     /* text_en（bio EN）optional：有就同 claim.text 同一條上限 120 字 */
     if (clean(page.claim.text_en) && clean(page.claim.text_en).length > 120) errs.push('page.claim.text_en（bio EN）最多 120 字（而家 ' + clean(page.claim.text_en).length + ' 字）');
   }
-  /* story（page.story）＋ story_en：各 ≤ 6000 字 */
-  if (clean(page.story).length > 6000) errs.push('page.story 最多 6000 字（而家 ' + clean(page.story).length + ' 字）');
+  /* story（page.story）：最少 80 字（要具體，唔好口號；PR 審批條件 4）＋最多 6000 字 */
+  const storyLen = clean(page.story).length;
+  if (storyLen < 80) errs.push('page.story 至少 80 字，要寫具體的事（而家 ' + storyLen + ' 字）');
+  else if (storyLen > 6000) errs.push('page.story 最多 6000 字（而家 ' + storyLen + ' 字）');
+  /* story_en（story EN，optional）：有就 ≤ 6000 字（冇英文都得，唔強制 ≥80） */
   if (clean(page.story_en).length > 6000) errs.push('page.story_en（story EN）最多 6000 字（而家 ' + clean(page.story_en).length + ' 字）');
 
   /* photo：register.js photoPath() 寫 data/pending/<vitness>_<name>.<ext>；一定要喺 data/pending/ 裡面、檔要存在 */

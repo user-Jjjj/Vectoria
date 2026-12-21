@@ -7,6 +7,7 @@
 
   /* ---- rules（與 CI 驗證同一套數字） ---- */
   var MAX_NAME_TOTAL = 15;        /* zh + latin 合計 */
+  var MIN_STORY = 80;             /* page.story 最少 80 字（要具體，唔好口號；PR 審批條件 4） */
   var MAX_STORY = 6000;           /* page.story 上限 6000 字（一個欄，任何語言，合計 ≤6000；story_en 工具端同樣 ≤6000） */
   var MAX_BIO = 120;              /* claim.text（bio）上限 120 字；V-book 卡只顯示頭 25 字（app.js） */
   var MAX_LINKS = 5;
@@ -168,7 +169,10 @@
       err('claim-text', 'Claim sentence (bio): at most ' + MAX_BIO + ' characters (now ' + claimText.length + ').');
     }
     var storyText = clean(els.story.value);
-    if (storyText.length > MAX_STORY) {
+    if (storyText.length < MIN_STORY) {
+      err('story', 'Story: at least ' + MIN_STORY + ' characters — please write something concrete (where it came from, a moment together, what it’s afraid of…). / ' +
+        '故事：至少 ' + MIN_STORY + ' 字——寫具體的事（它從哪裡來、你們一起的一件事、它怕什麼……）。（而家 ' + storyText.length + ' 字）');
+    } else if (storyText.length > MAX_STORY) {
       err('story', 'Story: at most ' + MAX_STORY + ' characters (now ' + storyText.length + ').');
     }
 
@@ -272,7 +276,7 @@
     var storyEl = $('count-story');
     if (storyEl && els.story) {
       var st = els.story.value.length;
-      storyEl.textContent = st + '/' + MAX_STORY;
+      storyEl.textContent = st + '/' + MAX_STORY + ' · min ' + MIN_STORY;
       storyEl.classList.toggle('is-full', st >= MAX_STORY);
     }
   }

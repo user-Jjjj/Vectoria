@@ -59,11 +59,11 @@ node tools/apply_update.mjs             # 真跑
 - 想一次把全部 index 條目同 `data/profiles/*.json` 對齊：`node tools/add_profile.mjs --rebuild-index`。
 - 刪走 pending update JSON（＋已搬走的 pending 相）。
 
-## story 上限
+## story 長度（最少 80 字、最多 6000 字）
 
-- `page.story` **最多 6000 字**（「不限語言」＝中英都計、同一上限）；register／edit 表單 `maxlength="6000"`、計數（`n/6000`）同驗證；`add_profile.mjs`／`apply_update.mjs` 都會擋 > 6000。
-- `page.story_en`（story EN，optional）同樣 **≤ 6000 字**。**中英各自計**（`story` 同 `story_en` 各 ≤ 6000，唔合計）——兩個語言係獨立欄位，同 `claim.text`／`claim.text_en` 各 ≤ 120 一樣做法。
-- 現有 5 個 profile：zh 最長 1280、en 最長 4159 → 全部 OK。
+- `page.story` **必填，至少 80 字**（要寫具體的事——它從哪裡來、你們一起的一件事、它怕什麼……；唔好口號／樣板；`PR_審批條件.md` A.4）**＋最多 6000 字**（「不限語言」＝中英都計、同一上限）；register／edit 表單 `maxlength="6000"`、計數（`n/6000 · min 80`）同驗證（空格／< 80 → 報錯）；`add_profile.mjs`／`apply_update.mjs` 都會擋 < 80 或 > 6000（update 冇帶 `page.story` 就用 profile 原有嘅 story 驗）。
+- `page.story_en`（story EN，optional）同樣 **≤ 6000 字**（唔強制 ≥ 80）。**中英各自計**（`story` 同 `story_en` 各 ≤ 6000，唔合計）——兩個語言係獨立欄位，同 `claim.text`／`claim.text_en` 各 ≤ 120 一樣做法。
+- 現有 5 個 profile：story 全部 > 80（最短 380、最長 1280；en 最長 4159）→ 全部 OK。
 
 ## claim（bio）上限
 
