@@ -364,9 +364,10 @@ fieldset.field { min-width: 0; }
   height: 100%;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
-/* FOUNDING 緞帶（創始成員 VS-01–14；由 app.js renderEntry() 加）：右上角 45° 細金斜帶。
+/* FOUNDING 緞帶（創始成員 VS-01–14；由 app.js renderEntry() 加）：右上角 45° 細金斜帶（線條版）。
    幾何：--rb-a = 帶中心線切上邊／右邊各幾長；盒寬 100、厚 --rb-h，置中到 (a/2, a/2)：
-   top = (a-h)/2、right = a/2 - 50 → 旋 45° 後兩端都出咗卡外（.entry overflow:hidden 裁走）。
+   top = (a-h)/2、right = a/2 - 50 → 旋 45° 後兩端都出咗卡外（.entry overflow:hidden 裁走），
+   所以只留上下兩條 1px 邊線＝一條空心斜帶，左右短端唔會出現。
    字寬 49px（8px + 0.06em）≤ 可視帶長 55px（a=47）→ 兩頭各留 ~3px，唔會被裁。 */
 .entry-ribbon {
   --rb-a: 47px;
@@ -376,17 +377,19 @@ fieldset.field { min-width: 0; }
   right: calc(var(--rb-a) / 2 - 50px);
   width: 100px;
   height: var(--rb-h);
-  line-height: var(--rb-h);
+  line-height: calc(var(--rb-h) - 2px);
   transform: rotate(45deg);
-  background: linear-gradient(135deg, #f7d992 0%, #f0c26a 48%, #d8a44c 100%);
-  color: #1a1408;
+  background: rgba(240, 194, 106, 0.06);
+  border-top: 1px solid rgba(240, 194, 106, 0.55);
+  border-bottom: 1px solid rgba(240, 194, 106, 0.55);
+  color: rgba(240, 194, 106, 0.8);
   font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-indent: 0.06em;   /* 抵銷 letter-spacing 尾字多出的空，字置中 */
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-indent: 0.08em;   /* 抵銷 letter-spacing 尾字多出的空，字置中 */
   text-align: center;
   white-space: nowrap;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 0.5px rgba(255, 240, 200, 0.45);
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
 /* 頭像：正方形裁切、置中（106px = 舊 88px × 1.2） */
