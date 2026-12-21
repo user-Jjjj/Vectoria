@@ -379,11 +379,11 @@ fieldset.field { min-width: 0; }
   height: var(--rb-h);
   line-height: calc(var(--rb-h) - 2px);
   transform: rotate(45deg);
-  background: rgba(240, 194, 106, 0.06);
-  border-top: 1px solid rgba(240, 194, 106, 0.55);
-  border-bottom: 1px solid rgba(240, 194, 106, 0.55);
-  color: rgba(240, 194, 106, 0.8);
-  font-size: 8px;
+  background: rgba(240, 194, 106, 0.02);
+  border-top: 1px solid rgba(240, 194, 106, 0.3);
+  border-bottom: 1px solid rgba(240, 194, 106, 0.3);
+  color: rgba(240, 194, 106, 0.5);
+  font-size: 7px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-indent: 0.08em;   /* 抵銷 letter-spacing 尾字多出的空，字置中 */

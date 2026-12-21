@@ -371,18 +371,26 @@
   gap: 0.8cqw;
   box-sizing: border-box;
   padding: 0.9cqw 1.7cqw 0.85cqw;
-  border-radius: 0.9cqw;
-  background: rgba(240, 194, 106, 0.06);
-  border: 1px solid rgba(240, 194, 106, 0.55);
-  color: rgba(240, 194, 106, 0.8);
+  border-radius: 0;
+  background: none;
+  border: 0;
+  color: rgba(240, 194, 106, 0.5);
   font-family: var(--vf-mono);
-  font-size: 1.35cqw;
+  font-size: 1.15cqw;
   font-weight: 500;
   letter-spacing: 0.16em;
   line-height: 1;
   white-space: nowrap;
   text-shadow: 0 0 1.2cqw rgba(4, 10, 40, 0.35);
   pointer-events: none;
+}
+.vf-ribbon::before,
+.vf-ribbon::after {
+  content: "";
+  display: block;
+  width: 1.8cqw;
+  height: 1px;
+  background: rgba(240, 194, 106, 0.3);
 }
 .vf-ribbon[hidden] { display: none; }
 /* 名字（始 / ARCHE）：字級由 CSS 變數控制；fitFrontName() 按長度調細、唔換行唔爆版 */
