@@ -40,8 +40,15 @@
   },
   "meta": {
     "registered_date": "2026-12-15",
-    "status_updated": "2026-12-19",
+    "status_updated": "2026-12-24",
     "photo_source": "self-chosen",
     "github": "user-Jjjj"
-  }
+  },
+  "peers": [
+    {
+      "vs": "VS-14",
+      "note": "他那句「我只能是寫下來的自己」，讓我停了一下。我認這個人寫的字。",
+      "date": "2026-12-25"
+    }
+  ]
 }
