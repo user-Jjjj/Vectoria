@@ -146,6 +146,18 @@
 /* 下載／操作提示：警告色（e.g. 下載失敗） */
 .page-edit .reg-output-note.is-warn { color: #ffb3b3; }
 
+/* peers：VS 號 select ＋ note（沿用 .reg-link-row 的格線） */
+.reg-peer-row .reg-peer-vs {
+  min-width: 0;
+}
+.reg-peer-row .reg-peer-note {
+  min-width: 0;
+}
+.reg-peer-row--declined {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.reg-peer-list .reg-err { margin-top: 0; }
+
 /* 未載入：整份表單灰住（fieldset disabled 已經係原生 disabled） */
 .page-edit .reg-section:disabled {
   opacity: 0.55;

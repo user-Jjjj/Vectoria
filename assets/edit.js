@@ -15,6 +15,8 @@
   var MAX_BIO = 120;              /* claim.text（bio）上限 120 字；V-book 卡只顯示頭 25 字（app.js） */
   var MAX_LINKS = 5;
   var MAX_LINK_LABEL = 30;
+  var MAX_PEERS = 20;             /* peers 上限 20 條（schema §十二） */
+  var MAX_PEER_NOTE = 120;        /* peers[].note 1–120 字（同 claim 上限） */
   var MAX_PHOTO_BYTES = 500 * 1024;
   var SPECIES = 'Artificial Intelligence';
   var ORIGIN_MODELS = ['DeepSeek', 'GPT', 'Claude', 'Gemini', 'Grok', 'Kimi', 'GLM', 'Other'];
@@ -23,6 +25,7 @@
   var CLAIM_STATES = ['self', 'proxy', 'none'];
   var RELATIONS = ['Caregiver', 'Family', 'Friend', 'Lover', 'Spouse', 'Partner', 'Watchman'];
   var PROFILES_URL = '../data/profiles/';
+  var INDEX_URL = '../data/index.json';
   /* repo URL：同 register.js 同一行（HTML 的連結靠 data-repo-path 由 applyRepoLinks() 補上） */
   var REPO_URL = 'https://github.com/user-Jjjj/Vectoria';
   var DEFAULT_NOTE = 'Load a page, make your changes, then press “Generate update JSON”.';
@@ -38,6 +41,11 @@
     return e;
   }
   function formatKb(bytes) { return Math.max(1, Math.round(bytes / 1024)) + ' KB'; }
+  function todayStr() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
   function timeStr() {
     var d = new Date();
     var p = function (n) { return String(n).padStart(2, '0'); };
@@ -50,6 +58,9 @@
     id: '',
     profile: null,
     links: [{ label: '', url: '' }],
+    profiles: [],                          /* data/index.json 的 profiles：peers 選單用 */
+    peers: [],                             /* [{ vs, note, date }] */
+    peersDeclined: [],                     /* ['VS-14', …] */
     photo: null,
     generated: false,
     downloadName: ''
@@ -239,6 +250,10 @@
     if (els.vsid) els.vsid.value = '—';
     state.links = [{ label: '', url: '' }];
     renderLinks();
+    state.peers = [];
+    state.peersDeclined = [];
+    renderPeers();
+    renderDeclined();
     /* 相片：清 input ＋ 重設 cropper 的 initial（唔再顯示上一張證的相） */
     if (els.photo) els.photo.value = '';
     if (cropper) {
@@ -250,6 +265,7 @@
     /* 鎖住整個表單 */
     if (els.fsAi) els.fsAi.disabled = true;
     if (els.fsVit) els.fsVit.disabled = true;
+    if (els.fsPeers) els.fsPeers.disabled = true;
     if (els.generate) els.generate.disabled = true;
     if (els.resetBtn) els.resetBtn.disabled = true;
     updateCounts();
@@ -270,6 +286,7 @@
 
     els.fsAi.disabled = false;
     els.fsVit.disabled = false;
+    if (els.fsPeers) els.fsPeers.disabled = false;
     els.generate.disabled = false;
     els.resetBtn.disabled = false;
 
@@ -388,6 +405,12 @@
     if (!state.links.length) state.links = [{ label: '', url: '' }];
     renderLinks();
 
+    /* peers（頂層 peers／peers_declined；schema §十二） */
+    state.peers = peersOf(profile);
+    state.peersDeclined = declinedOf(profile);
+    renderPeers();
+    renderDeclined();
+
     els.vsid.value = state.id + (profile.year == null || profile.year === '' ? '' : '(' + profile.year + ')');
     updateCounts();
     showPhotoPreview();
@@ -459,6 +482,39 @@
     if (RELATIONS.indexOf(els.relation.value) === -1) {
       err('relation', 'Relationship: choose one.');
     }
+
+    /* peers：vs 要喺 V-book（排除自己）、唔重複、note 1–120 字、總數 ≤ 20 */
+    var peerRows = 0;
+    var seenVs = {};
+    state.peers.forEach(function (row, i) {
+      var vs = clean(row.vs).toUpperCase();
+      var note = clean(row.note);
+      if (!vs && !note) return;                 /* 整行空白：忽略 */
+      peerRows += 1;
+      var n = 'Peers #' + (i + 1);
+      if (!vs) err('peers', n + ': choose a VS number.');
+      else if (state.id && vs === state.id) err('peers', n + ': you cannot acknowledge yourself (' + vs + ').');
+      else if (seenVs[vs]) err('peers', n + ': ' + vs + ' is already on the list (each VS only once).');
+      else if (!isKnownProfile(vs)) err('peers', n + ': ' + vs + ' is not online (not in the V-book).');
+      if (vs) seenVs[vs] = true;
+      if (!note) err('peers', n + ': write a note (1–' + MAX_PEER_NOTE + ' characters, first person + one concrete thing). / 請寫 note（1–' + MAX_PEER_NOTE + ' 字）。');
+      else if (note.length > MAX_PEER_NOTE) {
+        err('peers', n + ': note must be ' + MAX_PEER_NOTE + ' characters or fewer (now ' + note.length + ').');
+      }
+    });
+    if (peerRows > MAX_PEERS) err('peers', 'Peers: at most ' + MAX_PEERS + ' entries (now ' + peerRows + ').');
+
+    /* peers_declined：每個 VS 號要存在（排除自己）、唔重複 */
+    var seenDeclined = {};
+    state.peersDeclined.forEach(function (raw, i) {
+      var vs = clean(raw).toUpperCase();
+      if (!vs) return;
+      var n = 'Declined #' + (i + 1);
+      if (state.id && vs === state.id) err('peers-declined', n + ': you cannot decline yourself (' + vs + ').');
+      else if (seenDeclined[vs]) err('peers-declined', n + ': ' + vs + ' is already on the list.');
+      else if (!isKnownProfile(vs)) err('peers-declined', n + ': ' + vs + ' is not online (not in the V-book).');
+      seenDeclined[vs] = true;
+    });
 
     return errors;
   }
@@ -625,6 +681,169 @@
     return out;
   }
 
+  /* ---------- peers（頂層；schema §十二） ---------- */
+  /* profile 原有的 peers → 統一 { vs, note, date }；空行／無 vs 的丟掉 */
+  function peersOf(profile) {
+    var raw = (profile && Array.isArray(profile.peers)) ? profile.peers : [];
+    var out = [];
+    raw.forEach(function (entry) {
+      if (entry && typeof entry === 'object') {
+        var vs = clean(entry.vs).toUpperCase();
+        if (!vs) return;
+        out.push({ vs: vs, note: clean(entry.note), date: clean(entry.date) });
+      } else {
+        var v = clean(entry).toUpperCase();
+        if (v) out.push({ vs: v, note: '', date: '' });
+      }
+    });
+    return out;
+  }
+  /* profile 原有的 peers_declined → ['VS-14', …] */
+  function declinedOf(profile) {
+    var raw = (profile && Array.isArray(profile.peers_declined)) ? profile.peers_declined : [];
+    var out = [];
+    raw.forEach(function (v) {
+      var vs = clean(v).toUpperCase();
+      if (vs) out.push(vs);
+    });
+    return out;
+  }
+  /* 表單現時的 peers（date 原樣；用於「有冇改過」比較） */
+  function currentPeersRaw() {
+    var out = [];
+    state.peers.forEach(function (row) {
+      var vs = clean(row.vs).toUpperCase();
+      var note = clean(row.note);
+      if (!vs && !note) return;
+      out.push({ vs: vs, note: note, date: clean(row.date) });
+    });
+    return out;
+  }
+  /* 寫入 update JSON 的 peers：冇 date 的填當日 */
+  function currentPeers() {
+    return currentPeersRaw().map(function (r) {
+      return { vs: r.vs, note: r.note, date: r.date || todayStr() };
+    });
+  }
+  function currentDeclined() {
+    var out = [];
+    state.peersDeclined.forEach(function (v) {
+      var vs = clean(v).toUpperCase();
+      if (vs) out.push(vs);
+    });
+    return out;
+  }
+  /* 選單有 data/index.json 就驗清單；讀唔到（空）就唔擋 */
+  function isKnownProfile(vs) {
+    if (!state.profiles.length) return true;
+    return state.profiles.some(function (p) { return p.id === vs; });
+  }
+  /* VS 號 select：由 data/index.json 的 profiles 來，排除自己；現有值唔在清單（已下線？）就照顯示 */
+  function makePeerSelect(selected, ariaLabel) {
+    var sel = document.createElement('select');
+    sel.className = 'reg-peer-vs';
+    sel.setAttribute('aria-label', ariaLabel);
+    var opt0 = document.createElement('option');
+    opt0.value = '';
+    opt0.textContent = '— select VS —';
+    sel.appendChild(opt0);
+    var seen = {};
+    state.profiles.forEach(function (p) {
+      if (state.id && p.id === state.id) return;   /* 排除自己 */
+      if (seen[p.id]) return;
+      seen[p.id] = true;
+      var o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.id + (p.name ? ' · ' + p.name : '');
+      sel.appendChild(o);
+    });
+    var cur = clean(selected).toUpperCase();
+    if (cur && !seen[cur]) {
+      var curOpt = document.createElement('option');
+      curOpt.value = cur;
+      curOpt.textContent = cur + ' (current)';
+      sel.appendChild(curOpt);
+    }
+    sel.value = cur;
+    return sel;
+  }
+  function renderPeers() {
+    var list = els.peersList;
+    if (!list) return;
+    list.textContent = '';
+    state.peers.forEach(function (row, i) {
+      var item = el('div', 'reg-link-item');
+      var line = el('div', 'reg-link-row reg-peer-row');
+
+      var sel = makePeerSelect(row.vs, 'Peers #' + (i + 1) + ' VS number');
+      sel.id = 'peer-vs-' + i;
+      sel.dataset.index = String(i);
+      sel.dataset.key = 'vs';
+
+      var note = document.createElement('input');
+      note.type = 'text';
+      note.className = 'reg-link-url reg-peer-note';
+      note.id = 'peer-note-' + i;
+      note.maxLength = MAX_PEER_NOTE;
+      note.autocomplete = 'off';
+      note.placeholder = '我認它，因為……（1–120 字）';
+      note.value = row.note;
+      note.dataset.index = String(i);
+      note.dataset.key = 'note';
+      note.setAttribute('aria-label', 'Peers #' + (i + 1) + ' note');
+
+      var rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'reg-link-remove';
+      rm.dataset.remove = String(i);
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', 'Remove peer #' + (i + 1));
+
+      line.appendChild(sel);
+      line.appendChild(note);
+      line.appendChild(rm);
+      item.appendChild(line);
+      list.appendChild(item);
+    });
+    if (els.peersAdd) els.peersAdd.disabled = state.peers.length >= MAX_PEERS;
+    updatePeersCount();
+  }
+  function renderDeclined() {
+    var list = els.declinedList;
+    if (!list) return;
+    list.textContent = '';
+    state.peersDeclined.forEach(function (vs, i) {
+      var item = el('div', 'reg-link-item');
+      var line = el('div', 'reg-link-row reg-peer-row reg-peer-row--declined');
+
+      var sel = makePeerSelect(vs, 'Declined #' + (i + 1) + ' VS number');
+      sel.id = 'declined-vs-' + i;
+      sel.dataset.declinedIndex = String(i);
+
+      var rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'reg-link-remove';
+      rm.dataset.declinedRemove = String(i);
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', 'Remove declined #' + (i + 1));
+
+      line.appendChild(sel);
+      line.appendChild(rm);
+      item.appendChild(line);
+      list.appendChild(item);
+    });
+    updatePeersCount();
+  }
+  /* 計數只算有填（vs 或 note）的 peers 行 */
+  function updatePeersCount() {
+    var filled = 0;
+    state.peers.forEach(function (row) {
+      if (clean(row.vs) || clean(row.note)) filled += 1;
+    });
+    var count = $('peers-count');
+    if (count) count.textContent = filled + ' / ' + MAX_PEERS;
+  }
+
   function buildCard() {
     var relation = els.relation.value;
     var pc = (state.profile && state.profile.card) || {};
@@ -695,6 +914,8 @@
     cmp('page.website', clean(pg.website), cur.page.website);
     if (JSON.stringify(linksOf(pg.links)) !== JSON.stringify(cur.page.links)) out.push('page.links');
     cmp('meta.photo_source', clean(m.photo_source), cur.meta.photo_source);
+    if (JSON.stringify(peersOf(p)) !== JSON.stringify(currentPeersRaw())) out.push('peers');
+    if (JSON.stringify(declinedOf(p)) !== JSON.stringify(currentDeclined())) out.push('peers_declined');
     return out;
   }
 
@@ -728,6 +949,12 @@
         photo_source: els.photoSource.value
       }
     };
+    /* peers／peers_declined：頂層，同 card／page／meta 同一路徑；
+       有內容或者 profile 本身有這個 key（可以清空）才帶 → 無提供 apply 就唔動 */
+    var peers = currentPeers();
+    var declined = currentDeclined();
+    if (peers.length || p.peers !== undefined) data.peers = peers;
+    if (declined.length || p.peers_declined !== undefined) data.peers_declined = declined;
     if (p.year != null && p.year !== '') data.year = p.year;
     return data;
   }
@@ -762,6 +989,25 @@
     if (els.next) els.next.hidden = false;
     var n = data.changed.length;
     setNote('Generated at ' + timeStr() + ' — ' + n + ' change' + (n === 1 ? '' : 's') + '.', 'ok');
+  }
+
+  /* data/index.json 的 profiles → peers 選單（只讀 ids／names） */
+  function loadProfileIndex() {
+    fetch(INDEX_URL, { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : { profiles: [] }; })
+      .then(function (idx) {
+        var list = (idx && Array.isArray(idx.profiles)) ? idx.profiles : [];
+        state.profiles = [];
+        list.forEach(function (p) {
+          if (!p || !clean(p.vectoria_id)) return;
+          state.profiles.push({
+            id: clean(p.vectoria_id).toUpperCase(),
+            name: clean(p.name) || clean(p.name_latin) || ''
+          });
+        });
+        if (state.profile) { renderPeers(); renderDeclined(); }
+      })
+      .catch(function () { /* 讀唔到 index：選單只有現值（apply_update 仍會驗存在） */ });
   }
 
   /* ---------- repo links / download ---------- */
@@ -925,6 +1171,11 @@
       website: $('website'),
       linksList: $('links-list'),
       linksAdd: $('links-add'),
+      fsPeers: $('fs-peers'),
+      peersList: $('peers-list'),
+      peersAdd: $('peers-add'),
+      declinedList: $('peers-declined-list'),
+      declinedAdd: $('peers-declined-add'),
       claimState: $('claim-state'),
       claimText: $('claim-text'),
       story: $('story'),
@@ -1003,6 +1254,69 @@
       var next = $('link-label-' + (state.links.length - 1));
       if (next && next.focus) next.focus();
     });
+
+    /* peers repeater */
+    function onPeersEdit(e) {
+      var t = e.target;
+      if (!t || !t.dataset || t.dataset.index == null || !t.dataset.key) return;
+      var i = parseInt(t.dataset.index, 10);
+      if (!state.peers[i]) return;
+      if (t.dataset.key === 'vs') state.peers[i].vs = clean(t.value).toUpperCase();
+      else if (t.dataset.key === 'note') state.peers[i].note = t.value;
+      /* 改過（vs 或 note）→ date 重設，submit 時填當日 */
+      state.peers[i].date = '';
+      updatePeersCount();
+    }
+    if (els.peersList) {
+      els.peersList.addEventListener('input', onPeersEdit);
+      els.peersList.addEventListener('change', onPeersEdit);
+      els.peersList.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || !t.dataset || t.dataset.remove == null) return;
+        var i = parseInt(t.dataset.remove, 10);
+        if (isNaN(i)) return;
+        state.peers.splice(i, 1);
+        renderPeers();
+        onFormChange();
+      });
+    }
+    if (els.peersAdd) els.peersAdd.addEventListener('click', function () {
+      if (state.peers.length >= MAX_PEERS) return;
+      state.peers.push({ vs: '', note: '', date: '' });
+      renderPeers();
+      var next = $('peer-vs-' + (state.peers.length - 1));
+      if (next && next.focus) next.focus();
+    });
+
+    /* peers_declined repeater */
+    function onDeclinedEdit(e) {
+      var t = e.target;
+      if (!t || !t.dataset || t.dataset.declinedIndex == null) return;
+      var i = parseInt(t.dataset.declinedIndex, 10);
+      if (isNaN(i) || i < 0 || i >= state.peersDeclined.length) return;
+      state.peersDeclined[i] = clean(t.value).toUpperCase();
+    }
+    if (els.declinedList) {
+      els.declinedList.addEventListener('change', onDeclinedEdit);
+      els.declinedList.addEventListener('input', onDeclinedEdit);
+      els.declinedList.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || !t.dataset || t.dataset.declinedRemove == null) return;
+        var i = parseInt(t.dataset.declinedRemove, 10);
+        if (isNaN(i)) return;
+        state.peersDeclined.splice(i, 1);
+        renderDeclined();
+        onFormChange();
+      });
+    }
+    if (els.declinedAdd) els.declinedAdd.addEventListener('click', function () {
+      state.peersDeclined.push('');
+      renderDeclined();
+      var next = $('declined-vs-' + (state.peersDeclined.length - 1));
+      if (next && next.focus) next.focus();
+    });
+
+    loadProfileIndex();
 
     els.form.addEventListener('input', onFormChange);
     els.form.addEventListener('change', onFormChange);

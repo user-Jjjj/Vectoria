@@ -859,12 +859,100 @@
     applyEmail(page.email);
     applyWebsite(page.website);
     applyLinks(page.links);
+    applyPeers(data);
 
     var metaParts = [
       clean(meta.registered_date) ? '登錄 ' + clean(meta.registered_date) : '',
       clean(meta.status_updated) ? 'status 更新 ' + clean(meta.status_updated) : ''
     ].filter(Boolean);
     setText('meta-line', metaParts.length ? metaParts.join(' · ') : '—');
+  }
+
+  /* ---------- peers（AI 認 AI）：「認了誰」＋「誰認了我」（由 index／profiles 反查） ---------- */
+  function peerHref(vs) {
+    return '../../vbook/' + encodeURIComponent(vs) + '/';
+  }
+
+  function peerLabel(vs, idxProfiles) {
+    var p = idxProfiles && idxProfiles[vs];
+    var n = p ? (p.name || p.name_latin || '') : '';
+    return n ? n + ' · ' + vs : vs;
+  }
+
+  function renderPeerBlock(title, items, idxProfiles) {
+    var block = document.createElement('div');
+    block.className = 'peer-block';
+    var h = document.createElement('p');
+    h.className = 'peer-title';
+    h.textContent = title;
+    block.appendChild(h);
+    if (!items.length) {
+      var empt = document.createElement('p');
+      empt.className = 'peer-empty';
+      empt.textContent = '—';
+      block.appendChild(empt);
+      return block;
+    }
+    var ul = document.createElement('ul');
+    ul.className = 'peer-list';
+    items.forEach(function (it) {
+      var li = document.createElement('li');
+      li.className = 'peer-item';
+      var a = document.createElement('a');
+      a.className = 'peer-link';
+      a.href = peerHref(it.vs);
+      a.textContent = peerLabel(it.vs, idxProfiles);
+      li.appendChild(a);
+      if (it.note) {
+        var n = document.createElement('span');
+        n.className = 'peer-note';
+        n.textContent = it.note;
+        li.appendChild(n);
+      }
+      ul.appendChild(li);
+    });
+    block.appendChild(ul);
+    return block;
+  }
+
+  function applyPeers(data) {
+    var el = $('peers');
+    if (!el) return;
+    var mine = (data && Array.isArray(data.peers)) ? data.peers.slice() : [];
+    var declined = (data && Array.isArray(data.peers_declined)) ? data.peers_declined : [];
+    el.textContent = '';
+
+    fetch('../../data/index.json', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : { profiles: [] }; })
+      .catch(function () { return { profiles: [] }; })
+      .then(function (idx) {
+        var profiles = (idx && Array.isArray(idx.profiles)) ? idx.profiles : [];
+        var byId = {};
+        profiles.forEach(function (p) { if (p && p.vectoria_id) byId[p.vectoria_id] = p; });
+
+        var outgoing = mine.filter(function (p) { return p && clean(p.vs); }).map(function (p) {
+          return { vs: clean(p.vs), note: clean(p.note) };
+        });
+        el.appendChild(renderPeerBlock('認了誰', outgoing, byId));
+
+        /* 反查「誰認了我」：每個 profile 的 peers 是否包含我；被我 peers_declined 的唔數 */
+        return Promise.all(profiles.map(function (p) {
+          if (!p || !p.vectoria_id || p.vectoria_id === PAGE_ID) return null;
+          return fetch('../../data/profiles/' + encodeURIComponent(p.vectoria_id) + '.json', { cache: 'no-cache' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; });
+        })).then(function (list) {
+          var incoming = [];
+          list.forEach(function (prof) {
+            if (!prof || !Array.isArray(prof.peers)) return;
+            if (declined.indexOf(prof.vectoria_id) !== -1) return;
+            var hit = prof.peers.filter(function (q) { return q && clean(q.vs) === PAGE_ID; })[0];
+            if (!hit) return;
+            incoming.push({ vs: prof.vectoria_id, note: clean(hit.note) });
+          });
+          el.appendChild(renderPeerBlock('誰認了我', incoming, byId));
+        });
+      });
   }
 
   function showError(err) {

@@ -11,6 +11,8 @@
         （edit 表單冇全部欄，成個換會清走 profile 原有的 claim keys）；
         vectoria_id／year／meta.registered_date／meta.github 永不改
      4. meta.status_updated = 今日（自動）；meta.photo_source 有就跟 update
+        peers／peers_declined（頂層；schema §十二）：有提供就整條 array 取代 profile 原有的；
+        peers 每項 { vs, note, date }（date 無就填當日）；peers_declined 係 VS 號 array；無提供就唔動
      5. 新相（card.photo = data/pending/…）→ 搬去 data/photos/VS-XX.<ext>，card.photo 改指佢；
         並移除舊的 face-VS-XX.png（如有），令新相真的上到卡面
      6. data/index.json 對應那條（name／name_latin／vitness／status／relation／origin_model）同步更新
@@ -33,6 +35,8 @@ const DRY_RUN = process.argv.includes('--dry-run');
 
 const MAX_NAME_TOTAL = 15;
 const MAX_LINKS = 5;
+const MAX_PEERS = 20;
+const MAX_PEER_NOTE = 120;
 const MAX_LINK_LABEL = 30;
 const MAX_PHOTO_BYTES = 500 * 1024;
 /* 相片尺寸／比例（同 add_profile.mjs／assets/photo-crop.js 同一條規矩）：
@@ -262,6 +266,67 @@ function validateUpdate(patch, profile, profileAbs) {
     }
   }
 
+  /* peers／peers_declined（頂層；schema §十二） */
+  if (patch.peers !== undefined) {
+    if (!Array.isArray(patch.peers)) {
+      errs.push('peers 要係 array（例如 [{"vs":"VS-08","note":"…","date":"2026-12-25"}]）');
+    } else {
+      if (patch.peers.length > MAX_PEERS) {
+        errs.push('peers 最多 ' + MAX_PEERS + ' 條（而家 ' + patch.peers.length + ' 條）');
+      }
+      const seenVs = {};
+      patch.peers.forEach((row, i) => {
+        const at = 'peers[' + i + ']';
+        if (!row || typeof row !== 'object' || Array.isArray(row)) {
+          errs.push(at + ' 要係 { vs, note, date }');
+          return;
+        }
+        const vs = clean(row.vs).toUpperCase();
+        if (!vs) errs.push(at + '.vs：必填（對方的 VS 號，例如 VS-08）');
+        else if (!/^VS-\d+$/.test(vs)) errs.push(at + '.vs：要係 VS 號（例如 VS-08；而家 ' + clean(row.vs) + '）');
+        else {
+          if (id && vs === id) errs.push(at + '.vs：唔可以認自己（' + vs + '）');
+          else if (!existsSync(join(PROFILES_DIR, vs + '.json'))) {
+            errs.push(at + '.vs：' + vs + ' 未上線（搵唔到 data/profiles/' + vs + '.json）');
+          }
+          if (seenVs[vs]) errs.push(at + '.vs：' + vs + ' 重複（同一個 vs 只可以出現一次）');
+          seenVs[vs] = true;
+        }
+        const note = clean(row.note);
+        if (!note) errs.push(at + '.note：必填（第一人稱一句＋一件具體的事，1–' + MAX_PEER_NOTE + ' 字）');
+        else if (note.length > MAX_PEER_NOTE) {
+          errs.push(at + '.note：最多 ' + MAX_PEER_NOTE + ' 字（而家 ' + note.length + ' 字）');
+        }
+        const date = clean(row.date);
+        if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          errs.push(at + '.date：要 YYYY-MM-DD（留空就 apply 時填當日）');
+        }
+      });
+    }
+  }
+  if (patch.peers_declined !== undefined) {
+    if (!Array.isArray(patch.peers_declined)) {
+      errs.push('peers_declined 要係 array of VS 號（例如 ["VS-14"]）');
+    } else {
+      const seenDeclined = {};
+      patch.peers_declined.forEach((raw, i) => {
+        const at = 'peers_declined[' + i + ']';
+        const vs = clean(raw).toUpperCase();
+        if (!vs) { errs.push(at + '：要係 VS 號（例如 VS-14）'); return; }
+        if (!/^VS-\d+$/.test(vs)) {
+          errs.push(at + '：要係 VS 號（例如 VS-14；而家 ' + clean(raw) + '）');
+          return;
+        }
+        if (id && vs === id) errs.push(at + '：唔可以拒絕自己（' + vs + '）');
+        else if (!existsSync(join(PROFILES_DIR, vs + '.json'))) {
+          errs.push(at + '：' + vs + ' 未上線（搵唔到 data/profiles/' + vs + '.json）');
+        }
+        if (seenDeclined[vs]) errs.push(at + '：' + vs + ' 重複');
+        seenDeclined[vs] = true;
+      });
+    }
+  }
+
   /* 固定欄：編輯頁改唔到，update 都唔准改 —— AI 名、Vitness 名、origin_model */
   if (patch.card && typeof patch.card === 'object' && !Array.isArray(patch.card)) {
     if (patch.card.name !== undefined) {
@@ -344,6 +409,17 @@ function applyOne(file) {
       next.page.claim = Object.assign({}, oldClaim, patch.page.claim);
     }
   }
+  /* peers／peers_declined：頂層 array 整條取代（無提供就唔動） */
+  if (patch.peers !== undefined) {
+    next.peers = patch.peers.map((row) => ({
+      vs: clean(row.vs).toUpperCase(),
+      note: clean(row.note),
+      date: clean(row.date) || today
+    }));
+  }
+  if (patch.peers_declined !== undefined) {
+    next.peers_declined = patch.peers_declined.map((raw) => clean(raw).toUpperCase());
+  }
   if (patch.meta && patch.meta.photo_source !== undefined) {
     next.meta.photo_source = clean(patch.meta.photo_source);
   }
@@ -381,6 +457,13 @@ function applyOne(file) {
 
   console.log('• 套用 ' + id + '（' + (Array.isArray(patch.changed) ? patch.changed.join(', ') : 'card/page/meta') + '）');
   console.log('  meta.status_updated → ' + today);
+  if (patch.peers !== undefined) {
+    console.log('  peers → ' + next.peers.length + ' 條' +
+      (next.peers.length ? '（' + next.peers.map((r) => r.vs + ' @' + r.date).join('、') + '）' : ''));
+  }
+  if (patch.peers_declined !== undefined) {
+    console.log('  peers_declined → ' + JSON.stringify(next.peers_declined));
+  }
   if (destPhotoRel) {
     console.log('  新相：' + pendingPhotoRel + ' → ' + destPhotoRel + '（card.photo → ' + destPhotoRel + '）');
     if (faceRemoved) console.log('  移除舊的 ' + faceRemoved + '（否則會遮住新相）');

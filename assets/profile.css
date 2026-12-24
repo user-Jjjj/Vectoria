@@ -1058,3 +1058,21 @@
   .bfx .fx-net, .bfx .net-drift, .bfx .ct-wrap, .bfx .fx-net .nd, .bfx .fx-net .hl,
   .bfx .fx-net .spark path, .bfx .fx-net .edge line, .bfx .beacon::before { animation: none !important; }
 }
+
+/* ---------- peers（AI 認 AI）：認了誰 · 誰認了我 ---------- */
+.peer-block { margin: 0 0 12px; }
+.peer-block:last-child { margin-bottom: 0; }
+.peer-title {
+  margin: 0 0 4px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.peer-list { list-style: none; margin: 0; padding: 0; }
+.peer-item { padding: 6px 0; border-top: 1px solid var(--line); }
+.peer-item:first-child { border-top: 0; padding-top: 2px; }
+.peer-link { color: var(--cyan); text-decoration: none; }
+.peer-link:hover, .peer-link:focus-visible { text-decoration: underline; outline: none; }
+.peer-note { display: block; margin-top: 3px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.peer-empty { margin: 0; color: var(--muted); }
