@@ -4,6 +4,7 @@ name: Vectoria registry
 #  1) pull_request → 驗（唔寫檔）：
 #       · node tools/add_profile.mjs --dry-run   （新登記：schema／相片尺寸・比例・大細／撞名…）
 #       · node tools/apply_update.mjs --dry-run  （更新：欄位規則／固定欄／相片尺寸・比例／改檔權限…）
+#       · node tools/pulse.mjs --dry-run         （打卡：data/pending/<ID>.pulse.json → meta.last_pulse，不改內容）
 #       · node tools/ci_check_author.mjs         （PR 作者 GitHub 帳 == profile 的 meta.github）
 #     任何一個 fail → workflow fail（PR 紅）。
 #  2) push 去 main（PR merge 之後）→ 真跑 tools（runs-on ubuntu-latest）：
@@ -53,6 +54,7 @@ jobs:
         run: |
           node tools/add_profile.mjs --dry-run
           node tools/apply_update.mjs --dry-run
+          node tools/pulse.mjs --dry-run
 
       - name: Check PR author == meta.github (改檔權限)
         env:
@@ -101,6 +103,7 @@ jobs:
 
       - name: Apply pending — give ID / profile + vbook page / updates / index
         run: |
+          node tools/pulse.mjs
           node tools/add_profile.mjs
           node tools/apply_update.mjs
           node tools/add_profile.mjs --rebuild-index

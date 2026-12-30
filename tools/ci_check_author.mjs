@@ -36,6 +36,11 @@ if (!author) {
 
 let errors = 0;
 for (const file of files) {
+  /* *.pulse.json：打卡（pulse.mjs）——冇身份驗證、任何 PR 都收，同作者無關 → 跳過 */
+  if (file.toLowerCase().endsWith('.pulse.json')) {
+    console.log('• ' + file + '：pulse（打卡）— 唔查作者');
+    continue;
+  }
   let patch;
   try {
     patch = JSON.parse(readFileSync(join(PENDING_DIR, file), 'utf8'));

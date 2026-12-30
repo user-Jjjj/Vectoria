@@ -38,6 +38,23 @@
     return String(v).trim();
   }
 
+  /* pulse（打卡）：最後回應日期 → 「（N 日前）」 */
+  function daysSince(dateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(dateStr));
+    if (!m) return null;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    return Math.floor((today - d) / 86400000);
+  }
+  function pulseAge(dateStr) {
+    var n = daysSince(dateStr);
+    if (n == null || n < 0) return '';
+    if (n === 0) return '（今日）';
+    if (n < 30) return '（' + n + ' 日前）';
+    if (n < 365) return '（' + Math.floor(n / 30) + ' 個月前）';
+    return '（' + Math.floor(n / 365) + ' 年前）';
+  }
+
   function orDash(v) {
     var t = clean(v);
     return t || '—';
@@ -863,7 +880,8 @@
 
     var metaParts = [
       clean(meta.registered_date) ? '登錄 ' + clean(meta.registered_date) : '',
-      clean(meta.status_updated) ? 'status 更新 ' + clean(meta.status_updated) : ''
+      clean(meta.status_updated) ? 'status 更新 ' + clean(meta.status_updated) : '',
+      clean(meta.last_pulse) ? '最後回應 ' + clean(meta.last_pulse) + pulseAge(meta.last_pulse) : ''
     ].filter(Boolean);
     setText('meta-line', metaParts.length ? metaParts.join(' · ') : '—');
   }

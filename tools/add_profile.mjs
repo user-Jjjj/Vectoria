@@ -219,8 +219,9 @@ function formatId(n) {
 function listPending() {
   if (!existsSync(PENDING_DIR)) return [];
   return readdirSync(PENDING_DIR)
-    /* *.update.json 係 apply_update.mjs 的（edit 的更新），唔係新登記 → 跳過（同 ci_stamp_author 同一條 filter） */
-    .filter((f) => !f.startsWith('.') && f.toLowerCase().endsWith('.json') && !f.toLowerCase().endsWith('.update.json'))
+    /* *.update.json 係 apply_update.mjs 的（edit 的更新）；*.pulse.json 係 pulse.mjs 的（打卡）→ 都唔係新登記，跳過 */
+    .filter((f) => !f.startsWith('.') && f.toLowerCase().endsWith('.json')
+      && !f.toLowerCase().endsWith('.update.json') && !f.toLowerCase().endsWith('.pulse.json'))
     .sort();
 }
 
@@ -501,7 +502,8 @@ function fillTemplate(tpl, profile, opts) {
 
   const metaParts = [
     clean(meta.registered_date) ? '登錄 ' + clean(meta.registered_date) : '',
-    clean(meta.status_updated) ? 'status 更新 ' + clean(meta.status_updated) : ''
+    clean(meta.status_updated) ? 'status 更新 ' + clean(meta.status_updated) : '',
+    clean(meta.last_pulse) ? '最後回應 ' + clean(meta.last_pulse) : ''
   ].filter(Boolean);
   const metaLine = metaParts.length ? metaParts.join(' · ') : '—';
 
